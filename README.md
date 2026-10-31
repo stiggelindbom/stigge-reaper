@@ -16,15 +16,15 @@ Egna verktyg för REAPER (Windows) för De Evigt Unga å Vackra / DJ Stigge.
 | **Stigge: Spela in sång** | Nytt sångspår på ingång 1, armat, med inspelningstips första gången. |
 | **Stigge: Exportera färdig låt** | Öppnar exportfönstret med förklaring av WAV/MP3. |
 
-## 🎚 SQ-5-bryggan (Allen & Heath SQ-5)
-Knappen **SQ-5** längst ner i panelen (eller åtgärden "Stigge: SQ-5-bryggan"):
+## 🎚 SQ5+-bryggan (Allen & Heath SQ5+, fungerar även med äldre SQ-5)
+Knappen **SQ5+** längst ner i panelen (eller åtgärden "Stigge: SQ-bryggan"):
 - **Spela in hela spelningen** – ett armat spår per kanal (USB 1–32), med kanalnamn som sparas till nästa gång. Ingen medhörning i REAPER (SQ:n sköter den).
 - **Backing/stems genom SQ:n** – markerade spår (eller en hel stem-mapp) går till egna stereokanaler på SQ:n (t.ex. USB 25/26, 27/28 …) så de kan mixas på riktiga faders.
 - **Virtuell soundcheck** – en inspelad spelning spelas tillbaka till samma kanaler på SQ:n.
 - **Scenbyte / tysta–öppna kanal i låten** – MIDI-händelser på spåret "SQ-styrning" som skickas till SQ:n när låten spelas (scen = bank + program change, mute = NRPN, enligt SQ MIDI Protocol). "Testa: byt scen nu" skickar direkt.
 - **Faders styr REAPER** och **koppla in första gången** – steg-för-steg-hjälp (ASIO-drivrutin, 48 kHz, DAW Control / Mackie Control).
 
-Kräver Allen & Heaths ASIO-drivrutin för ljudet och programmet MIDI Control/DAW Control för MIDI över nätverket (port 51325).
+SQ5+ ger 32×32 kanaler på USB-B vid både 48 och 96 kHz. Kräver Allen & Heaths ASIO-drivrutin för ljudet och programmet MIDI Control/DAW Control för MIDI över nätverket (port 51325).
 
 ## Installera
 1. Ladda ner senaste `Stigge-verktyg-for-REAPER-x.y.z.exe` under **Releases**.

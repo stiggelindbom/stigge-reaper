@@ -1,6 +1,7 @@
--- @description Stigge: SQ-5-bryggan (Allen & Heath SQ-5 ↔ REAPER)
+-- @description Stigge: SQ-bryggan (Allen & Heath SQ5+ / SQ-5 ↔ REAPER)
 -- @author Stig Lindbom
--- SQ-5 har ett inbyggt ljudkort (USB-B, 32 in / 32 ut) och tar emot MIDI.
+-- SQ5+ (och äldre SQ-5) har ett inbyggt ljudkort (USB-B, 32 in / 32 ut vid både 48 och 96 kHz)
+-- och tar emot MIDI.
 -- Den här bryggan gör det enkelt att:
 --  • spela in hela spelningen, en kanal per spår, med rätt namn
 --  • spela upp backing/stems från REAPER genom mixern
@@ -29,18 +30,18 @@ local function kolla_ljudkort(behov_in, behov_ut, bara_hjalp)
   if not bara_hjalp and ar_sq and antal_in >= (behov_in or 0) and antal_ut >= (behov_ut or 0) then return true end
   local text = bara_hjalp and (ar_sq and ("✓ REAPER pratar redan med SQ:n (" .. namn .. ", " .. antal_in .. " in / " .. antal_ut .. " ut).\n\n") or "") or ar_sq
     and ("REAPER pratar med SQ:n (" .. namn .. "), men ser bara " .. antal_in .. " ingångar och " .. antal_ut .. " utgångar.\n\n")
-    or ("REAPER använder just nu ljudkortet \"" .. namn .. "\" – inte SQ-5.\n\n")
+    or ("REAPER använder just nu ljudkortet \"" .. namn .. "\" – inte SQ5+.\n\n")
   text = text ..
-    "Så kopplar du in SQ-5 (en gång):\n" ..
+    "Så kopplar du in SQ5+ (en gång):\n" ..
     "1. USB-kabel från SQ:ns USB-B-uttag (bak) till datorn.\n" ..
     "2. Installera Allen & Heaths drivrutin \"SQ USB Audio Driver\" (ASIO) från allen-heath.com.\n" ..
-    "3. På SQ:n: Setup → Audio → USB-B: välj 48 kHz (då får du alla 32 kanaler).\n" ..
+    "3. SQ5+ ger 32 kanaler på USB-B både vid 48 och 96 kHz. (Äldre SQ-5: välj 48 kHz under Setup → Audio för alla 32.)\n" ..
     "4. I REAPER: Options → Preferences → Audio → Device:\n" ..
     "   Audio system: ASIO   ·   ASIO Driver: SQ (Allen & Heath)\n" ..
     "   Klicka \"ASIO Configuration\" om du vill ändra buffert (256 är lagom).\n" ..
     "5. OK – och kör det här igen."
-  if bara_hjalp then r.ShowMessageBox(text, "SQ-5-bryggan", 0) return false end
-  return r.ShowMessageBox(text .. "\n\nFortsätta ändå?", "SQ-5-bryggan", 4) == 6
+  if bara_hjalp then r.ShowMessageBox(text, "SQ5+-bryggan", 0) return false end
+  return r.ShowMessageBox(text .. "\n\nFortsätta ändå?", "SQ5+-bryggan", 4) == 6
 end
 
 local function las_namn()
@@ -120,7 +121,7 @@ local function valj_midiport()
       "För att REAPER ska kunna styra SQ:n behövs Allen & Heaths gratisprogram \"MIDI Control\" (eller \"DAW Control\") på datorn. " ..
       "Det kopplar upp sig mot SQ:n via nätverket (samma nätverk, SQ:ns IP-adress står under Setup → Network) och visas sedan som en MIDI-port.\n\n" ..
       "Därefter i REAPER: Options → Preferences → MIDI Devices → högerklicka på porten under \"MIDI outputs\" → Enable.",
-      "SQ-5-bryggan", 0)
+      "SQ5+-bryggan", 0)
     return nil
   end
   if basta and r.GetExtState(EXT, "sq_midiport") ~= "" then return basta end
@@ -191,7 +192,7 @@ end
 ---------------------------------------------------------------- 1. spela in spelningen
 local function spela_in()
   local namn, csv = las_namn()
-  local ok, svar = r.GetUserInputs("Spela in från SQ-5", 2,
+  local ok, svar = r.GetUserInputs("Spela in från SQ5+", 2,
     "Antal kanaler (1–32),Kanalnamn i ordning (komma emellan),extrawidth=420",
     (#namn > 1 and #namn or 16) .. "," .. csv)
   if not ok then return end
@@ -203,7 +204,7 @@ local function spela_in()
 
   r.Undo_BeginBlock()
   r.PreventUIRefresh(1)
-  local mappspar, index = ny_mapp("SQ-5 inspelning " .. os.date("%Y-%m-%d"), { 90, 200, 255 })
+  local mappspar, index = ny_mapp("SQ5+ inspelning " .. os.date("%Y-%m-%d"), { 90, 200, 255 })
   for k = 1, antal do
     r.InsertTrackAtIndex(index + k, true)
     local t = r.GetTrack(0, index + k)
@@ -218,7 +219,7 @@ local function spela_in()
   r.SetOnlyTrackSelected(mappspar)
   r.PreventUIRefresh(-1)
   r.TrackList_AdjustWindows(false)
-  r.Undo_EndBlock("Stigge: SQ-5 inspelning (" .. antal .. " kanaler)", -1)
+  r.Undo_EndBlock("Stigge: SQ5+ inspelning (" .. antal .. " kanaler)", -1)
 
   r.ShowMessageBox(
     antal .. " spår är klara och armade (röda), ett per kanal på SQ:n.\n\n" ..
@@ -227,17 +228,17 @@ local function spela_in()
     "• Spela in: Ctrl+R   ·   Stoppa: mellanslag\n" ..
     "• Titta på mätarna innan – de ska röra sig men aldrig slå i rött.\n" ..
     "• Spara projektet först (Ctrl+S) så hamnar filerna i projektmappen.\n\n" ..
-    "Namnen sparas till nästa spelning.", "SQ-5-bryggan", 0)
+    "Namnen sparas till nästa spelning.", "SQ5+-bryggan", 0)
 end
 
 ---------------------------------------------------------------- 2. backing genom SQ:n
 local function backing()
   local spar = valda_spar()
   if #spar == 0 then
-    r.ShowMessageBox("Markera spåren som ska spelas genom SQ:n – t.ex. hela stem-mappen (klicka på mappen) eller några spår (Ctrl+klick).", "SQ-5-bryggan", 0)
+    r.ShowMessageBox("Markera spåren som ska spelas genom SQ:n – t.ex. hela stem-mappen (klicka på mappen) eller några spår (Ctrl+klick).", "SQ5+-bryggan", 0)
     return
   end
-  local ok, svar = r.GetUserInputs("Backing till SQ-5", 1, "Första USB-kanal på SQ:n (t.ex. 25),extrawidth=60",
+  local ok, svar = r.GetUserInputs("Backing till SQ5+", 1, "Första USB-kanal på SQ:n (t.ex. 25),extrawidth=60",
     r.GetExtState(EXT, "sq_backing_start") ~= "" and r.GetExtState(EXT, "sq_backing_start") or "25")
   if not ok then return end
   local start = math.max(1, math.min(31, tonumber(svar) or 25))
@@ -255,12 +256,12 @@ local function backing()
     local _, n = r.GetSetMediaTrackInfo_String(t, "P_NAME", "", false)
     lista[#lista + 1] = string.format("• %s → USB %d/%d", n, kanal, kanal + 1)
   end
-  r.Undo_EndBlock("Stigge: backing till SQ-5", -1)
+  r.Undo_EndBlock("Stigge: backing till SQ5+", -1)
   r.ShowMessageBox(
     "Spåren går nu var för sig till SQ:n (stereo):\n" .. table.concat(lista, "\n") ..
     "\n\nPå SQ:n: välj en stereokanal per rad ovan → Processing → Preamp → Source: USB → välj samma USB-kanaler.\n" ..
     "Då kan du mixa backingen på riktiga faders – t.ex. bas lite lägre i lokalen, click bara i in-ears.\n\n" ..
-    "Tillbaka till vanligt: markera spåren och kör \"Ångra\" (Ctrl+Z).", "SQ-5-bryggan", 0)
+    "Tillbaka till vanligt: markera spåren och kör \"Ångra\" (Ctrl+Z).", "SQ5+-bryggan", 0)
 end
 
 ---------------------------------------------------------------- 3. virtuell soundcheck
@@ -269,7 +270,7 @@ local function soundcheck()
   local ljudspar = {}
   for _, t in ipairs(spar) do if r.GetMediaTrackInfo_Value(t, "I_FOLDERDEPTH") ~= 1 then ljudspar[#ljudspar + 1] = t end end
   if #ljudspar == 0 then
-    r.ShowMessageBox("Markera mappen med en inspelad spelning (\"SQ-5 inspelning …\") och kör igen.", "SQ-5-bryggan", 0)
+    r.ShowMessageBox("Markera mappen med en inspelad spelning (\"SQ5+ inspelning …\") och kör igen.", "SQ5+-bryggan", 0)
     return
   end
   if not kolla_ljudkort(0, #ljudspar) then return end
@@ -285,20 +286,20 @@ local function soundcheck()
     "På SQ:n: för varje kanal → Processing → Preamp → Source: USB (samma kanalnummer).\n" ..
     "Tryck play i REAPER – nu låter det som att bandet spelar, och du kan ställa EQ, komp och effekter i lugn och ro.\n\n" ..
     "Glöm inte att byta tillbaka Source till Local på SQ:n före spelningen!\n" ..
-    "(Spara gärna två scener: \"Live\" och \"Soundcheck\".)", "SQ-5-bryggan", 0)
+    "(Spara gärna två scener: \"Live\" och \"Soundcheck\".)", "SQ5+-bryggan", 0)
 end
 
 ---------------------------------------------------------------- 4. scenbyte / mute i låten
 local function scenbyte(test)
   local port = valj_midiport()
   if not port then return end
-  local ok, svar = r.GetUserInputs("Byt scen på SQ-5", 1, "Scennummer (1–300),extrawidth=40", r.GetExtState(EXT, "sq_senaste_scen"))
+  local ok, svar = r.GetUserInputs("Byt scen på SQ5+", 1, "Scennummer (1–300),extrawidth=40", r.GetExtState(EXT, "sq_senaste_scen"))
   if not ok then return end
   local scen = math.max(1, math.min(300, tonumber(svar) or 1))
   r.SetExtState(EXT, "sq_senaste_scen", tostring(scen), true)
   if test then
     if not skicka_nu(port, scen_bytes(scen)) then
-      r.ShowMessageBox("Din REAPER-version kan inte skicka MIDI direkt. Uppdatera REAPER, eller använd \"Lägg in scenbyte i låten\".", "SQ-5-bryggan", 0)
+      r.ShowMessageBox("Din REAPER-version kan inte skicka MIDI direkt. Uppdatera REAPER, eller använd \"Lägg in scenbyte i låten\".", "SQ5+-bryggan", 0)
     end
     return
   end
@@ -312,7 +313,7 @@ end
 local function mute_i_lat()
   local port = valj_midiport()
   if not port then return end
-  local ok, svar = r.GetUserInputs("Tysta/öppna kanal på SQ-5", 2,
+  local ok, svar = r.GetUserInputs("Tysta/öppna kanal på SQ5+", 2,
     "Kanal (1–48),Tysta? (ja/nej),extrawidth=40", "1,ja")
   if not ok then return end
   local k, j = svar:match("^([^,]*),(.*)$")
@@ -328,7 +329,7 @@ end
 ---------------------------------------------------------------- 5. SQ:ns faders styr REAPER
 local function faders_hjalp()
   r.ShowMessageBox(
-    "SQ-5 kan styra REAPER med sina faders och SoftKeys (play, stopp, spela in):\n\n" ..
+    "SQ5+ kan styra REAPER med sina faders och SoftKeys (play, stopp, spela in):\n\n" ..
     "1. Installera Allen & Heaths gratisprogram \"DAW Control\" på datorn och koppla det till SQ:n (nätverk eller USB).\n" ..
     "   Det skapar MIDI-portar som låtsas vara en Mackie Control-panel.\n" ..
     "2. I REAPER: Options → Preferences → Control/OSC/web → Add →\n" ..
@@ -337,13 +338,13 @@ local function faders_hjalp()
     "3. På SQ:n: Setup → Control → välj ett fader-lager som \"DAW Control\" (eller MIDI-strips),\n" ..
     "   och lägg Play / Stop / Record på några SoftKeys.\n\n" ..
     "Nu flyttar SQ:ns faders volymen på REAPER-spåren, och du kan starta inspelningen från mixern.",
-    "SQ-5-bryggan", 0)
+    "SQ5+-bryggan", 0)
 end
 
 ---------------------------------------------------------------- meny
 local ar_sq, namn = ljudkort()
 local val = G.meny({
-  "#SQ-5-bryggan  ·  ljudkort: " .. (ar_sq and "SQ ✓" or namn),
+  "#SQ5+-bryggan  ·  ljudkort: " .. (ar_sq and "SQ ✓" or namn),
   "Spela in hela spelningen (en kanal per spår)",
   "Spela backing/stems genom SQ:n (egna kanaler)",
   "Virtuell soundcheck (spela upp inspelningen genom SQ:n)",
@@ -351,7 +352,7 @@ local val = G.meny({
   "Lägg in tysta/öppna kanal här i låten",
   "Testa: byt scen på SQ:n nu",
   "SQ:ns faders styr REAPER – så gör du",
-  "Koppla in SQ-5 första gången – så gör du",
+  "Koppla in SQ5+ första gången – så gör du",
   "Byt MIDI-port / MIDI-kanal",
 })
 if val == 2 then spela_in()
@@ -364,7 +365,7 @@ elseif val == 8 then faders_hjalp()
 elseif val == 9 then kolla_ljudkort(0, 0, true)
 elseif val == 10 then
   r.DeleteExtState(EXT, "sq_midiport", true)
-  local ok, k = r.GetUserInputs("SQ-5 MIDI", 1, "MIDI-kanal på SQ:n (Setup → Control → MIDI; standard 1)", tostring(midi_kanal() + 1))
+  local ok, k = r.GetUserInputs("SQ5+ MIDI", 1, "MIDI-kanal på SQ:n (Setup → Control → MIDI; standard 1)", tostring(midi_kanal() + 1))
   if ok then r.SetExtState(EXT, "sq_midikanal", tostring(math.max(1, math.min(16, tonumber(k) or 1))), true) end
   valj_midiport()
 end
