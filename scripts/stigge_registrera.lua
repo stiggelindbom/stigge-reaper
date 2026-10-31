@@ -15,6 +15,13 @@ while true do
 end
 table.sort(filer)
 
+local panel
 for n, f in ipairs(filer) do
-  r.AddRemoveReaScript(true, 0, mapp .. "/" .. f, n == #filer)
+  local id = r.AddRemoveReaScript(true, 0, mapp .. "/" .. f, n == #filer)
+  if f == "Stigge_Panel.lua" then panel = id end
+end
+
+-- Öppna Stigge-panelen (kan stängas av med rutan längst ner i panelen)
+if panel and panel ~= 0 and r.GetExtState("Stigge", "oppna_vid_start") ~= "0" then
+  r.Main_OnCommand(panel, 0)
 end

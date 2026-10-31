@@ -74,10 +74,19 @@ end)
 local latnamn = stems[1].lat or mapp:match("([^/\\]+)$") or "Suno"
 
 local tempo_nu = r.Master_GetTempo()
-local svarat, svar = r.GetUserInputs("Suno-import – " .. #stems .. " stems", 1,
-  "Låtens tempo i BPM (tomt = ändra inte),extrawidth=60", "")
+
+-- Gissa tempo och tonart om de står i fil- eller mappnamnet, t.ex. "126 bpm" eller "A minor"
+local hela = (mapp .. " " .. fil):lower()
+local gissad_bpm = hela:match("(%d%d%d?)%s*bpm") or ""
+local _, sparad_ton = r.GetProjExtState(0, "Stigge", "tonart")
+
+local svarat, svar = r.GetUserInputs("Suno-import – " .. #stems .. " stems hittade", 2,
+  "Tempo i BPM (står i Suno-prompten),Tonart (t.ex. A-moll – valfritt),extrawidth=80",
+  gissad_bpm .. "," .. sparad_ton)
 if not svarat then return end
-local bpm = tonumber((svar:gsub(",", ".")))
+local svar_bpm, svar_ton = svar:match("^([^,]*),(.*)$")
+local bpm = tonumber(((svar_bpm or ""):gsub("%s", "")))
+r.SetProjExtState(0, "Stigge", "tonart", (svar_ton or ""):match("^%s*(.-)%s*$"))
 
 local pos = r.GetCursorPosition()
 

@@ -1,0 +1,283 @@
+-- @description Stigge: Panelen – din låt steg för steg
+-- @author Stig Lindbom
+-- Ett fönster med stora knappar. Panelen tittar på projektet och visar
+-- vad som är klart, vad som är nästa steg och förklarar varje steg.
+-- Håll musen över ett steg för att läsa mer.
+
+local r = reaper
+local _, sokvag = r.get_action_context()
+local mapp = sokvag:match("^(.*)[/\\]")
+local G = dofile(mapp .. "/stigge_gemensamt.lua")
+local RES = r.GetResourcePath()
+local EXT = "Stigge"
+
+---------------------------------------------------------------- hjälp
+local function las_fil(sokvag)
+  local f = io.open(sokvag, "r")
+  if not f then return "" end
+  local t = f:read("*a")
+  f:close()
+  return t
+end
+
+local function kor_skript(fil)
+  local id = r.AddRemoveReaScript(true, 0, mapp .. "/" .. fil, true)
+  if id and id ~= 0 then r.Main_OnCommand(id, 0) end
+end
+
+---------------------------------------------------------------- systemkoll (görs sällan)
+local system = {}
+local function kolla_system()
+  local vst = las_fil(RES .. "/reaper-vstplugins64.ini"):lower()
+  local ini = las_fil(r.get_ini_file())
+  system = {
+    { namn = "SWS", ok = r.CF_GetClipboard ~= nil,
+      hjalp = "SWS är ett gratis tillägg till REAPER. Med det kan telepromtern hämta låttexten direkt från urklipp (kopiera texten i Suno → klistra in). Utan SWS väljer du en .txt-fil i stället. Ladda ner på sws-extension.org." },
+    { namn = "Vital", ok = vst:find("vital", 1, true) ~= nil,
+      hjalp = "Vital är en gratis synt. Den används när du gör ett nytt syntspår. Ladda ner på vital.audio, installera VST3, och gör sedan Options → Preferences → Plug-ins → VST → Re-scan i REAPER." },
+    { namn = "NeuralNote", ok = vst:find("neuralnote", 1, true) ~= nil,
+      hjalp = "NeuralNote är ett gratis tillägg som lyssnar på ett ljudspår (t.ex. basen) och skriver ut noterna som MIDI. Sök på NeuralNote (GitHub), installera VST3 och gör Re-scan i REAPER." },
+    { namn = "iPad-koppling", ok = ini:find("csurf_%d+=HTTP") ~= nil and r.file_exists(RES .. "/reaper_www_root/telepromter.html"),
+      hjalp = "REAPERs webbgränssnitt måste vara påslaget för att iPaden ska kunna visa texten. Det görs en gång: klicka på steget \"Koppla iPaden\" så får du instruktioner." },
+  }
+end
+
+---------------------------------------------------------------- projektkoll (varje sekund)
+local projekt = {}
+local function kolla_projekt()
+  local p = { suno = false, midi = false, vital = false, sang = false, latnamn = nil }
+  for i = 0, r.CountTracks(0) - 1 do
+    local spar = r.GetTrack(0, i)
+    local _, namn = r.GetSetMediaTrackInfo_String(spar, "P_NAME", "", false)
+    local lat = namn:match("^(.-) %(Suno%)$")
+    if lat then p.suno = true; p.latnamn = p.latnamn or lat end
+    if namn:match("^Sång") and r.CountTrackMediaItems(spar) > 0 then p.sang = true end
+    for f = 0, r.TrackFX_GetCount(spar) - 1 do
+      local _, fx = r.TrackFX_GetFXName(spar, f, "")
+      if fx:lower():find("vital", 1, true) then p.vital = true end
+    end
+  end
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local take = r.GetActiveTake(r.GetMediaItem(0, i))
+    if take and r.TakeIsMIDI(take) then p.midi = true break end
+  end
+  p.rader = #G.las_rader()
+  p.tider = #G.textmarkorer()
+  local _, ton = r.GetProjExtState(0, EXT, "tonart")
+  p.tonart = ton ~= "" and ton or nil
+  p.bpm = r.Master_GetTempo()
+  p.exporterad = select(2, r.GetProjExtState(0, EXT, "exporterad")) == "1"
+  projekt = p
+end
+
+local function ipad_ok()
+  for _, s in ipairs(system) do if s.namn == "iPad-koppling" then return s.ok end end
+end
+
+---------------------------------------------------------------- stegen
+local STEG = {
+  { titel = "Hämta låten från Suno",
+    kort = "Stems blir spår – med namn, färg och tempo",
+    lang = "Ladda först ner låtens stems från Suno (Download → Stems) till en mapp. Klicka sedan här och välj EN av filerna – alla stems i mappen läggs in som egna spår i en mapp med låtens namn. Du får skriva in tempot (BPM) och tonarten som står i din Suno-prompt, t.ex. 126 BPM, A-moll.",
+    klar = function(p) return p.suno end,
+    skript = "Stigge_Suno-import.lua" },
+  { titel = "Gör MIDI av ett spår", valfri = true,
+    kort = "Noter ur t.ex. basen – så kan du byta ljud",
+    lang = "Markera ett spår (bäst: ett instrument i taget, t.ex. basen eller melodin) och klicka. NeuralNote lyssnar när du spelar upp och skriver ut noterna. Dra sedan ut MIDI-filen på ett syntspår. Varför? Då kan du byta Sunos ljud mot ett eget, ändra noter och göra egna versioner.",
+    klar = function(p) return p.midi end,
+    skript = "Stigge_Ljud_till_MIDI_NeuralNote.lua" },
+  { titel = "Nytt syntspår", valfri = true,
+    kort = "Vital laddas och är redo för keyboard",
+    lang = "Skapar ett nytt spår under det markerade, laddar synten Vital, och gör spåret redo att spela på med ditt MIDI-keyboard. Dra MIDI från NeuralNote hit, eller spela in egna toner. I Vital väljer du ljud uppe i mitten (pilarna bredvid ljudets namn).",
+    klar = function(p) return p.vital end,
+    skript = "Stigge_Nytt_syntspar_Vital.lua" },
+  { titel = "Lägg in låttexten",
+    kort = "Texten som sångarna ska läsa på iPaden",
+    lang = "Kopiera låttexten (t.ex. från Suno) och klicka här – eller välj en .txt-fil. Rader som [Chorus] och tomma rader hoppas över automatiskt. Texten sparas i projektet.",
+    klar = function(p) return p.rader > 0 end,
+    skript = "Stigge_Telepromter_1_lagg_in_text.lua" },
+  { titel = "Sätt tider på texten",
+    kort = "Tryck mellanslag när varje rad börjar",
+    lang = "Ett fönster öppnas. Tryck ENTER för att spela låten och MELLANSLAG precis när varje rad börjar sjungas. Blev det fel? BACKSTEG ångrar. Raderna blir gula markörer i REAPER. Du behöver bara göra detta en gång per låt.",
+    klar = function(p) return p.rader > 0 and p.tider >= p.rader end,
+    status = function(p) if p.rader > 0 and p.tider > 0 and p.tider < p.rader then return p.tider .. " av " .. p.rader .. " rader klara" end end,
+    skript = "Stigge_Telepromter_2_satt_tider.lua" },
+  { titel = "Koppla iPaden",
+    kort = "Visar adressen att skriva i Safari",
+    lang = "Första gången får du instruktioner för att slå på REAPERs webbgränssnitt (en gång för alltid). Sedan visas adressen du skriver i Safari på iPaden. iPad och dator måste vara på samma wifi. Tips: lägg sidan på hemskärmen.",
+    klar = function() return ipad_ok() end,
+    skript = "Stigge_Telepromter_3_visa_iPad-adress.lua" },
+  { titel = "Spela in sång",
+    kort = "Nytt sångspår – redo att trycka Record",
+    lang = "Skapar ett sångspår kopplat till mikrofonen (ingång 1). Tryck sedan Ctrl+R (eller den röda knappen) för att spela in och mellanslag för att stoppa. Varje ny tagning hamnar ovanpå – du väljer bästa senare. Använd hörlurar så att låten inte läcker in i mikrofonen.",
+    klar = function(p) return p.sang end,
+    skript = "Stigge_Spela_in_sang.lua" },
+  { titel = "Exportera färdig låt",
+    kort = "Spara som WAV/MP3",
+    lang = "Öppnar REAPERs exportfönster med förklaring av vad du ska välja. WAV är bäst för master och Spotify-utgivning, MP3 för att lyssna i bilen eller spela som DJ.",
+    klar = function(p) return p.exporterad end,
+    skript = "Stigge_Exportera.lua" },
+}
+
+---------------------------------------------------------------- ritning
+local function farg(hex, a)
+  gfx.set(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, a or 1)
+end
+local function font(n) gfx.setfont(n) end
+gfx.setfont(1, "Segoe UI", 26, string.byte("b"))
+gfx.setfont(2, "Segoe UI", 19, string.byte("b"))
+gfx.setfont(3, "Segoe UI", 15)
+gfx.setfont(4, "Segoe UI", 16)
+
+local function text(t, x, y) gfx.x, gfx.y = x, y; gfx.drawstr(t) end
+
+local function radbryt(t, x, y, bredd, radh)
+  local rad = ""
+  for ord in t:gmatch("%S+") do
+    local prov = rad == "" and ord or (rad .. " " .. ord)
+    if gfx.measurestr(prov) > bredd and rad ~= "" then
+      text(rad, x, y); y = y + radh; rad = ord
+    else rad = prov end
+  end
+  if rad ~= "" then text(rad, x, y); y = y + radh end
+  return y
+end
+
+local function bock(cx, cy)
+  farg(0x2fbf5a); gfx.circle(cx, cy, 11, 1, 1)
+  farg(0xffffff)
+  for d = -1, 1 do
+    gfx.line(cx - 5, cy + d, cx - 1, cy + 4 + d, 1)
+    gfx.line(cx - 1, cy + 4 + d, cx + 6, cy - 4 + d, 1)
+  end
+end
+
+local mus = { x = 0, y = 0, ner = false, klick = false }
+local function inom(x, y, w, h) return mus.x >= x and mus.x < x + w and mus.y >= y and mus.y < y + h end
+
+local function knapp(etikett, x, y, w, h, betona)
+  local over = inom(x, y, w, h)
+  farg(betona and (over and 0xffd54a or 0xf5c518) or (over and 0x4a4a58 or 0x383844))
+  gfx.rect(x, y, w, h, 1)
+  font(4); farg(betona and 0x111111 or 0xffffff)
+  local tw, th = gfx.measurestr(etikett)
+  text(etikett, x + (w - tw) / 2, y + (h - th) / 2)
+  return over and mus.klick
+end
+
+local hjalptext, oppna_vid_start = nil, r.GetExtState(EXT, "oppna_vid_start") ~= "0"
+
+local function rita()
+  local W = gfx.w
+  farg(0x15151b); gfx.rect(0, 0, W, gfx.h, 1)
+  hjalptext = nil
+
+  -- Rubrik och låtinfo
+  font(1); farg(0xffffff); text("Stigge Studio", 20, 14)
+  font(3); farg(0x9a9aa8)
+  local info = (projekt.latnamn or "Ingen Suno-låt inlagd ännu") ..
+    string.format("   ·   %g BPM", math.floor(projekt.bpm * 10 + 0.5) / 10) ..
+    (projekt.tonart and ("   ·   " .. projekt.tonart) or "")
+  text(info, 20, 48)
+
+  -- Hitta nästa steg (första ej klara som inte är valfritt)
+  local nasta
+  for i, s in ipairs(STEG) do
+    if not s.valfri and not s.klar(projekt) then nasta = i break end
+  end
+
+  local y = 80
+  local RH = 58
+  for i, s in ipairs(STEG) do
+    local klar = s.klar(projekt)
+    local ar_nasta = i == nasta
+    if ar_nasta then farg(0x2a2614); gfx.rect(10, y, W - 20, RH - 6, 1); farg(0xf5c518); gfx.rect(10, y, 4, RH - 6, 1) end
+    if inom(10, y, W - 20, RH - 6) then
+      hjalptext = s.lang
+      if not ar_nasta then farg(0x1f1f28); gfx.rect(10, y, W - 20, RH - 6, 1) end
+    end
+
+    local cy = y + (RH - 6) / 2
+    if klar then bock(36, cy)
+    else
+      farg(ar_nasta and 0xf5c518 or 0x555566); gfx.circle(36, cy, 11, 0, 1)
+      font(3); local nr = tostring(i); local tw, th = gfx.measurestr(nr); text(nr, 36 - tw / 2, cy - th / 2)
+    end
+
+    font(2); farg(klar and 0x9a9aa8 or 0xffffff)
+    text(s.titel .. (s.valfri and "  (valfritt)" or ""), 58, y + 6)
+    font(3); farg(ar_nasta and 0xf5d36a or 0x8a8a98)
+    local under = (s.status and s.status(projekt)) or (ar_nasta and ("Nästa steg: " .. s.kort)) or s.kort
+    text(under, 58, y + 30)
+
+    if knapp(klar and "Igen" or "Kör", W - 96, y + 10, 76, RH - 26, ar_nasta) then
+      kor_skript(s.skript)
+    end
+    y = y + RH
+  end
+
+  -- Systemkoll
+  y = y + 6
+  font(3); farg(0x9a9aa8); text("Systemkoll:", 20, y)
+  local x = 105
+  for _, s in ipairs(system) do
+    local tw = gfx.measurestr(s.namn)
+    farg(s.ok and 0x2fbf5a or 0xe0503a); gfx.circle(x + 5, y + 9, 5, 1, 1)
+    farg(s.ok and 0xbbbbc5 or 0xffffff); text(s.namn, x + 14, y)
+    if inom(x, y - 2, tw + 18, 22) then
+      hjalptext = (s.ok and "✓ Installerat. " or "Saknas. ") .. s.hjalp
+    end
+    x = x + tw + 30
+  end
+  y = y + 30
+
+  -- Hjälprutan
+  local hy = y
+  farg(0x20202a); gfx.rect(10, hy, W - 20, gfx.h - hy - 50, 1)
+  font(4); farg(0xd8d8e0)
+  radbryt(hjalptext or "Håll musen över ett steg för att läsa vad det gör och varför. Det gula steget är det du borde göra härnäst. Steg med bock är klara – du kan alltid köra dem igen.", 22, hy + 10, W - 44, 21)
+
+  -- Fot
+  local fy = gfx.h - 38
+  farg(0x9a9aa8); gfx.rect(20, fy + 4, 16, 16, 0)
+  if oppna_vid_start then farg(0xf5c518); gfx.rect(23, fy + 7, 10, 10, 1) end
+  font(3); farg(0xbbbbc5); text("Öppna panelen när REAPER startar", 44, fy + 3)
+  if mus.klick and inom(18, fy, 260, 24) then
+    oppna_vid_start = not oppna_vid_start
+    r.SetExtState(EXT, "oppna_vid_start", oppna_vid_start and "1" or "0", true)
+  end
+  if knapp(gfx.dock(-1) & 1 == 1 and "Flytande" or "Docka", W - 116, fy, 96, 26) then
+    gfx.dock(gfx.dock(-1) & 1 == 1 and 0 or 1)
+  end
+
+  gfx.update()
+end
+
+---------------------------------------------------------------- start
+local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
+gfx.init("Stigge Studio", 580, 780, dock)
+kolla_system()
+kolla_projekt()
+
+local senast, senast_system = 0, r.time_precise()
+local function loop()
+  local c = gfx.getchar()
+  if c < 0 or c == 27 then
+    r.SetExtState(EXT, "panel_dock", tostring(gfx.dock(-1)), true)
+    gfx.quit()
+    return
+  end
+  local nu = r.time_precise()
+  if nu - senast > 0.8 then kolla_projekt(); senast = nu end
+  if nu - senast_system > 10 then kolla_system(); senast_system = nu end
+
+  mus.x, mus.y = gfx.mouse_x, gfx.mouse_y
+  local ner = gfx.mouse_cap & 1 == 1
+  mus.klick = ner and not mus.ner
+  mus.ner = ner
+  rita()
+  r.defer(loop)
+end
+
+r.atexit(function() r.SetExtState(EXT, "panel_dock", tostring(gfx.dock(-1)), true) end)
+loop()
