@@ -54,6 +54,7 @@ local function kolla_projekt()
     local lat = namn:match("^(.-) %(Suno%)$") or namn:match("^(.-) %(stems%)$")
     if lat then p.suno = true; p.latnamn = p.latnamn or lat end
     if namn:match("^Sång") and r.CountTrackMediaItems(spar) > 0 then p.sang = true end
+    if namn == "Andningar" and r.CountTrackMediaItems(spar) > 0 then p.andningar = true end
     for f = 0, r.TrackFX_GetCount(spar) - 1 do
       local _, fx = r.TrackFX_GetFXName(spar, f, "")
       if fx:match("^%w+i:") and namn:match("^MIDI") then p.vital = true end
@@ -104,6 +105,11 @@ local STEG = {
     klar = function(p) return p.rader > 0 and p.tider >= p.rader end,
     status = function(p) if p.rader > 0 and p.tider > 0 and p.tider < p.rader then return p.tider .. " av " .. p.rader .. " rader klara" end end,
     skript = "Stigge_Telepromter_2_satt_tider.lua" },
+  { titel = "Lägg in andningar", valfri = true,
+    kort = "Naturliga andetag före varje sångrad",
+    lang = "AI-sång (t.ex. Suno) saknar ofta andetag och låter då konstgjord. Programmet lägger ett inandningsljud precis före varje textrad – djupa efter långa pauser, korta mellan täta rader. Ljuden skapas med AI (under 1 öre) eller – bäst – spelas in av sångaren själv. Kräver att texten har tider (steget ovanför).",
+    klar = function(p) return p.andningar end,
+    skript = "Stigge_Andningar.lua" },
   { titel = "Koppla iPaden",
     kort = "Visar adressen att skriva i Safari",
     lang = "Första gången får du instruktioner för att slå på REAPERs webbgränssnitt (en gång för alltid). Sedan visas adressen du skriver i Safari på iPaden. iPad och dator måste vara på samma wifi. Tips: lägg sidan på hemskärmen.",
@@ -257,7 +263,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 640, 780, dock)
+gfx.init("Stigge Studio", 640, 840, dock)
 kolla_system()
 kolla_projekt()
 
