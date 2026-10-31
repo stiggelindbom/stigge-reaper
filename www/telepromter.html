@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Telepromter">
+<title>Stigge Telepromter</title>
+<style>
+  :root { --bg: #000; --text: #fff; --dim: #555; --mid: #aaa; --accent: #ffcc33; --size: 7vw; }
+  body.ljus { --bg: #fff; --text: #000; --dim: #bbb; --mid: #555; --accent: #c77700; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
+  #scen { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center;
+    padding: 4vh 5vw; text-align: center; transition: transform .2s; }
+  body.spegel #scen { transform: scaleX(-1); }
+  .rad { line-height: 1.15; margin: .25em 0; word-wrap: break-word; }
+  #fore { font-size: calc(var(--size) * .55); color: var(--dim); min-height: 1.2em; }
+  #nu { font-size: var(--size); font-weight: 800; color: var(--text); min-height: 1.2em; }
+  #nasta { font-size: calc(var(--size) * .65); color: var(--mid); min-height: 1.2em; }
+  #nasta2 { font-size: calc(var(--size) * .5); color: var(--dim); min-height: 1.2em; }
+  #stapel { height: .6vh; min-height: 4px; background: var(--dim); border-radius: 9px; margin: 1.5vh auto; width: 60%; overflow: hidden; }
+  #fyll { height: 100%; width: 0; background: var(--accent); }
+  #nedrakning { font-size: calc(var(--size) * 2); font-weight: 800; color: var(--accent); min-height: 0; }
+  #info { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    font-size: 15px; color: var(--mid); display: flex; justify-content: space-between; gap: 10px; }
+  #info .ok { color: #3c3; } #info .fel { color: #e44; }
+  #panel { position: fixed; top: 0; left: 0; right: 0; padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    display: none; gap: 10px; justify-content: center; flex-wrap: wrap; background: rgba(40,40,40,.92); }
+  body.visa-panel #panel { display: flex; }
+  #panel button { font: 600 20px -apple-system, Arial, sans-serif; padding: 12px 20px; border-radius: 12px;
+    border: 0; background: #333; color: #fff; min-width: 64px; }
+  #panel button.pa { background: #c90; color: #000; }
+  #meddelande { font-size: 4vw; color: var(--mid); }
+</style>
+</head>
+<body>
+<div id="panel">
+  <button id="mindre">A−</button>
+  <button id="storre">A+</button>
+  <button id="spegla">Spegelvänd</button>
+  <button id="farg">Ljus/mörk</button>
+  <button id="stang">Klar</button>
+</div>
+<div id="scen">
+  <div id="nedrakning"></div>
+  <div class="rad" id="fore"></div>
+  <div class="rad" id="nu"></div>
+  <div id="stapel"><div id="fyll"></div></div>
+  <div class="rad" id="nasta"></div>
+  <div class="rad" id="nasta2"></div>
+  <div id="meddelande">Ansluter till REAPER …</div>
+</div>
+<div id="info"><span id="status">…</span><span id="tid"></span></div>
+
+<script>
+(function () {
+  "use strict";
+  var PREFIX = "♪ "; // "♪ "
+  var FORSPRANG = 0.35;   // sekunder: raden visas lite innan den ska sjungas
+  var NEDRAKNING = 4;     // sekunder innan första raden
+
+  var $ = function (id) { return document.getElementById(id); };
+  var rader = [];         // [{pos, text}]
+  var spelar = false, senastePos = 0, senasteTid = 0, kontakt = false, felIRad = 0;
+
+  // Inställningar som sparas på iPaden
+  var inst = { size: 7, spegel: false, ljus: false };
+  try { var s = JSON.parse(localStorage.getItem("stiggePrompter") || "{}"); for (var k in s) inst[k] = s[k]; } catch (e) {}
+  function sparaInst() { try { localStorage.setItem("stiggePrompter", JSON.stringify(inst)); } catch (e) {} }
+  function tillampa() {
+    document.documentElement.style.setProperty("--size", inst.size + "vw");
+    document.body.classList.toggle("spegel", inst.spegel);
+    document.body.classList.toggle("ljus", inst.ljus);
+    $("spegla").classList.toggle("pa", inst.spegel);
+  }
+  tillampa();
+
+  $("scen").addEventListener("click", function () { document.body.classList.toggle("visa-panel"); });
+  $("stang").onclick = function () { document.body.classList.remove("visa-panel"); };
+  $("mindre").onclick = function () { inst.size = Math.max(3, inst.size - 0.5); tillampa(); sparaInst(); };
+  $("storre").onclick = function () { inst.size = Math.min(14, inst.size + 0.5); tillampa(); sparaInst(); };
+  $("spegla").onclick = function () { inst.spegel = !inst.spegel; tillampa(); sparaInst(); };
+  $("farg").onclick = function () { inst.ljus = !inst.ljus; tillampa(); sparaInst(); };
+
+  function avkoda(s) {
+    return s.replace(/\\(.)/g, function (_, c) { return c === "t" ? "\t" : c === "n" ? "\n" : c; });
+  }
+
+  function tolka(svar) {
+    var nya = [], harMarkorer = false;
+    svar.split("\n").forEach(function (rad) {
+      var f = rad.split("\t");
+      if (f[0] === "TRANSPORT") {
+        var lage = parseInt(f[1], 10) || 0;
+        spelar = (lage & 1) === 1;           // 1 = spelar, 5 = spelar in
+        senastePos = parseFloat(f[2]) || 0;
+        senasteTid = performance.now();
+      } else if (f[0] === "MARKER_LIST") {
+        harMarkorer = true;
+      } else if (f[0] === "MARKER" && f.length >= 4) {
+        var namn = avkoda(f[1]);
+        if (namn.indexOf(PREFIX) === 0) nya.push({ pos: parseFloat(f[3]) || 0, text: namn.slice(PREFIX.length) });
+      }
+    });
+    if (harMarkorer) { nya.sort(function (a, b) { return a.pos - b.pos; }); rader = nya; }
+  }
+
+  var vantar = false;
+  function hamta() {
+    if (vantar) return;
+    vantar = true;
+    var x = new XMLHttpRequest();
+    x.open("GET", "/_/TRANSPORT;MARKER", true);
+    x.timeout = 2000;
+    x.onload = function () {
+      vantar = false;
+      if (x.status === 200) { tolka(x.responseText); kontakt = true; felIRad = 0; } else fel();
+    };
+    x.onerror = x.ontimeout = function () { vantar = false; fel(); };
+    x.send();
+  }
+  function fel() { if (++felIRad >= 3) kontakt = false; }
+
+  function position() {
+    return spelar ? senastePos + (performance.now() - senasteTid) / 1000 : senastePos;
+  }
+
+  function tidtext(s) {
+    s = Math.max(0, s);
+    var m = Math.floor(s / 60), sek = Math.floor(s % 60);
+    return m + ":" + (sek < 10 ? "0" : "") + sek;
+  }
+
+  var visat = {};
+  function satt(id, text) { if (visat[id] !== text) { $(id).textContent = text; visat[id] = text; } }
+
+  function rita() {
+    var pos = position(), sok = pos + FORSPRANG;
+    satt("tid", tidtext(pos));
+    $("status").innerHTML = kontakt
+      ? '<span class="ok">●</span> REAPER ' + (spelar ? "▶ spelar" : "■ stoppad")
+      : '<span class="fel">●</span> Ingen kontakt med REAPER – samma wifi?';
+
+    if (!kontakt && !rader.length) { satt("meddelande", "Ansluter till REAPER …"); }
+    else if (!rader.length) { satt("meddelande", "Inga texttider ännu. Kör ”Stigge: Telepromter 1” i REAPER."); }
+    else satt("meddelande", "");
+
+    var i = -1;
+    for (var n = 0; n < rader.length; n++) { if (rader[n].pos <= sok) i = n; else break; }
+
+    var ned = "";
+    if (rader.length && i === -1 && spelar) {
+      var kvar = rader[0].pos - pos;
+      if (kvar <= NEDRAKNING && kvar > 0) ned = String(Math.ceil(kvar));
+    }
+    satt("nedrakning", ned);
+
+    satt("fore", i >= 1 ? rader[i - 1].text : "");
+    satt("nu", i >= 0 ? rader[i].text : "");
+    var foljande = i + 1;
+    satt("nasta", rader[foljande] ? rader[foljande].text : "");
+    satt("nasta2", rader[foljande + 1] ? rader[foljande + 1].text : "");
+
+    var andel = 0;
+    if (i >= 0 && rader[i + 1]) {
+      var start = rader[i].pos, slut = rader[i + 1].pos;
+      andel = Math.min(1, Math.max(0, (pos - start) / Math.max(0.1, slut - start)));
+    }
+    $("fyll").style.width = (andel * 100).toFixed(1) + "%";
+    requestAnimationFrame(rita);
+  }
+
+  hamta();
+  setInterval(hamta, 150);
+  requestAnimationFrame(rita);
+})();
+</script>
+</body>
+</html>
