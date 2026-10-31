@@ -55,4 +55,222 @@ function M.skriptmapp()
   return sokvag:match("^(.*)[/\\]")
 end
 
+---------------------------------------------------------------- filer
+function M.las(fil)
+  local f = io.open(fil, "rb")
+  if not f then return nil end
+  local t = f:read("*a")
+  f:close()
+  return t
+end
+
+function M.skriv(fil, text)
+  local f = io.open(fil, "wb")
+  if not f then return false end
+  f:write(text)
+  f:close()
+  return true
+end
+
+---------------------------------------------------------------- JSON (bara läsning + enkel skrivning)
+function M.json(s)
+  local i = 1
+  local function ws() i = s:find("[^ \t\r\n]", i) or #s + 1 end
+  local varde
+  local function strang()
+    local delar = {}
+    i = i + 1
+    while true do
+      local c = s:sub(i, i)
+      if c == "" then error("JSON: sträng slutar inte") end
+      if c == '"' then i = i + 1 break end
+      if c == "\\" then
+        local e = s:sub(i + 1, i + 1)
+        local m = { b = "\b", f = "\f", n = "\n", r = "\r", t = "\t" }
+        if e == "u" then
+          local kod = tonumber(s:sub(i + 2, i + 5), 16) or 63
+          delar[#delar + 1] = utf8.char(kod)
+          i = i + 6
+        else
+          delar[#delar + 1] = m[e] or e
+          i = i + 2
+        end
+      else
+        local j = s:find('["\\]', i) or #s + 1
+        delar[#delar + 1] = s:sub(i, j - 1)
+        i = j
+      end
+    end
+    return table.concat(delar)
+  end
+  function varde()
+    ws()
+    local c = s:sub(i, i)
+    if c == "{" then
+      local t = {}
+      i = i + 1; ws()
+      if s:sub(i, i) == "}" then i = i + 1 return t end
+      while true do
+        ws()
+        local k = strang()
+        ws(); i = i + 1 -- :
+        t[k] = varde()
+        ws()
+        local d = s:sub(i, i); i = i + 1
+        if d == "}" then return t end
+      end
+    elseif c == "[" then
+      local t = {}
+      i = i + 1; ws()
+      if s:sub(i, i) == "]" then i = i + 1 return t end
+      local n = 0
+      while true do
+        n = n + 1
+        t[n] = varde()
+        ws()
+        local d = s:sub(i, i); i = i + 1
+        if d == "]" then return t end
+      end
+    elseif c == '"' then return strang()
+    elseif s:sub(i, i + 3) == "true" then i = i + 4 return true
+    elseif s:sub(i, i + 4) == "false" then i = i + 5 return false
+    elseif s:sub(i, i + 3) == "null" then i = i + 4 return nil
+    else
+      local num = s:match("^-?[%d%.eE+-]+", i)
+      if not num then error("JSON: oväntat tecken vid " .. i) end
+      i = i + #num
+      return tonumber(num)
+    end
+  end
+  local ok, res = pcall(varde)
+  if ok then return res end
+  return nil, res
+end
+
+function M.json_strang(s)
+  return '"' .. s:gsub('[%c"\\]', function(c)
+    local m = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
+    return m[c] or string.format("\\u%04x", c:byte())
+  end) .. '"'
+end
+
+---------------------------------------------------------------- bakgrundsjobb (curl i Windows)
+-- Kör kommandon i en dold .bat-fil så att REAPER inte fryser.
+-- Klart när filen <namn>.klar finns. Utdata i <namn>.ut, fel i <namn>.fel.
+M.TMP = r.GetResourcePath() .. "/Stigge-tmp"
+
+function M.starta(namn, rader)
+  r.RecursiveCreateDirectory(M.TMP, 0)
+  local bas = M.TMP .. "/" .. namn
+  os.remove(bas .. ".klar"); os.remove(bas .. ".ut"); os.remove(bas .. ".fel")
+  local bat = "@echo off\r\nchcp 65001 >nul\r\n" ..
+    table.concat(rader, "\r\n"):gsub("%%", "%%%%") .. -- % betyder variabel i .bat – dubbla dem
+    '\r\necho klar > "' .. bas:gsub("/", "\\") .. '.klar"\r\n'
+  M.skriv(bas .. ".bat", bat)
+  r.ExecProcess('cmd.exe /C "' .. (bas .. ".bat"):gsub("/", "\\") .. '"', -2)
+  return bas
+end
+
+function M.klart(bas)
+  if not r.file_exists(bas .. ".klar") then return false end
+  os.remove(bas .. ".bat") -- innehåller nyckeln – städa bort direkt
+  return true
+end
+
+function M.win(sokvag) return (sokvag:gsub("/", "\\")) end
+
+---------------------------------------------------------------- fal-nyckeln (sparas bara på den här datorn)
+function M.fal_nyckel(fraga_igen)
+  local k = r.GetExtState("Stigge", "fal_nyckel")
+  if k == "" or fraga_igen then
+    local ok, svar = r.GetUserInputs("fal.ai-nyckel", 1,
+      "Klistra in din fal-nyckel (sparas bara på den här datorn),extrawidth=260", "")
+    if not ok or not svar:match("%S") then return nil end
+    k = svar:match("^%s*(.-)%s*$")
+    r.SetExtState("Stigge", "fal_nyckel", k, true)
+  end
+  return k
+end
+
+---------------------------------------------------------------- instrument
+-- Installerade plugins (namn i små bokstäver) för att se vad som finns
+function M.installerade_plugins()
+  local t = (M.las(r.GetResourcePath() .. "/reaper-vstplugins64.ini") or "") ..
+            (M.las(r.GetResourcePath() .. "/reaper-vstplugins_arm64.ini") or "")
+  return t:lower()
+end
+
+-- Ljudtyper och vilka instrument som provas (första som finns installerat används)
+M.LJUD = {
+  { id = "bas", namn = "Bas", plugins = { "Vital" }, farg = { 60, 130, 255 },
+    tips = "Välj ett basljud i Vital: klicka på ljudets namn högst upp i mitten → bläddra med pilarna, eller sök på \"bass\"." },
+  { id = "synt", namn = "Synt / melodi (lead)", plugins = { "Vital" }, farg = { 150, 90, 255 },
+    tips = "Välj ett lead-ljud i Vital: klicka på ljudets namn högst upp i mitten → sök på \"lead\"." },
+  { id = "pad", namn = "Pad / mattor", plugins = { "Vital" }, farg = { 120, 110, 230 },
+    tips = "Välj en pad i Vital: klicka på ljudets namn högst upp i mitten → sök på \"pad\"." },
+  { id = "piano", namn = "Piano / keys", plugins = { "LABS", "Keyzone", "Vital" }, farg = { 200, 120, 255 },
+    tips = "I LABS: välj \"Soft Piano\" eller \"Electric Piano\". I Vital: sök på \"keys\"." },
+  { id = "strakar", namn = "Stråkar", plugins = { "BBC Symphony Orchestra", "LABS", "Vital" }, farg = { 40, 200, 210 },
+    tips = "I LABS: välj \"Strings\". I Vital: sök på \"string\" eller \"pad\"." },
+  { id = "gitarr", namn = "Gitarr / pluck", plugins = { "Vital" }, farg = { 60, 200, 120 },
+    tips = "I Vital: sök på \"pluck\" – låter närmast en gitarr bland syntljuden." },
+  { id = "trummor", namn = "Trummor", plugins = { "MT Power Drum Kit", "MT-PowerDrumKit", "Sitala", "ReaSamplOmatic5000" }, farg = { 245, 185, 40 },
+    tips = "Trummor från NeuralNote blir ofta fel – för trummor är det bättre att behålla trum-stemmen som ljud, eller spela in egna trummor i MT Power Drum Kit (gratis)." },
+}
+
+function M.gissa_ljud(spar_namn)
+  local l = (spar_namn or ""):lower()
+  local regler = {
+    { "bas", "bas" }, { "bass", "bas" }, { "piano", "piano" }, { "keys", "piano" }, { "organ", "piano" },
+    { "gitarr", "gitarr" }, { "guitar", "gitarr" }, { "trum", "trummor" }, { "drum", "trummor" },
+    { "perc", "trummor" }, { "stråk", "strakar" }, { "string", "strakar" }, { "pad", "pad" },
+    { "sång", "synt" }, { "vocal", "synt" }, { "synth", "synt" }, { "övrigt", "synt" }, { "other", "synt" },
+  }
+  for _, rg in ipairs(regler) do
+    if l:find(rg[1], 1, true) then
+      for _, x in ipairs(M.LJUD) do if x.id == rg[2] then return x end end
+    end
+  end
+  return M.LJUD[2]
+end
+
+-- Vilket plugin blir det för en ljudtyp? (namn att söka på, eller ReaSynth som reserv)
+function M.plugin_for(ljud, installerat)
+  installerat = installerat or M.installerade_plugins()
+  for _, p in ipairs(ljud.plugins) do
+    if installerat:find(p:lower(), 1, true) or p == "ReaSamplOmatic5000" then return p end
+  end
+  return "ReaSynth"
+end
+
+-- Lägger rätt instrument på spåret (tar bort gamla instrument först). Returnerar fx-index och pluginnamn.
+function M.satt_ljud(spar, ljud)
+  for f = r.TrackFX_GetCount(spar) - 1, 0, -1 do
+    local _, n = r.TrackFX_GetFXName(spar, f, "")
+    if n:match("^%w+i:") then r.TrackFX_Delete(spar, f) end
+  end
+  local plugin = M.plugin_for(ljud)
+  local fx = r.TrackFX_AddByName(spar, plugin, false, -1000) -- -1000 = först i kedjan
+  if fx < 0 then plugin = "ReaSynth"; fx = r.TrackFX_AddByName(spar, plugin, false, -1000) end
+  r.SetTrackColor(spar, r.ColorToNative(ljud.farg[1], ljud.farg[2], ljud.farg[3]))
+  return fx, plugin
+end
+
+-- Gör spåret redo för MIDI-keyboard
+function M.midi_redo(spar)
+  r.SetMediaTrackInfo_Value(spar, "I_RECINPUT", 4096 | (63 << 5))
+  r.SetMediaTrackInfo_Value(spar, "I_RECMODE", 0)
+  r.SetMediaTrackInfo_Value(spar, "I_RECMON", 1)
+end
+
+-- Liten meny vid musen. Returnerar valt nummer (1..) eller 0.
+function M.meny(rader)
+  local x, y = r.GetMousePosition()
+  gfx.init("", 0, 0, 0, x, y)
+  gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
+  local val = gfx.showmenu(table.concat(rader, "|"))
+  gfx.quit()
+  return val
+end
+
 return M

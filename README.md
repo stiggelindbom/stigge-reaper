@@ -9,8 +9,9 @@ Egna verktyg för REAPER (Windows) för De Evigt Unga å Vackra / DJ Stigge.
 | **Stigge: Telepromter 1 – lägg in låttexten** | Texten från urklipp (kräver SWS) eller en .txt-fil. `[Chorus]`-taggar och tomma rader hoppas över. |
 | **Stigge: Telepromter 2 – sätt tider** | Spela låten (Enter) och tryck Mellanslag när varje rad börjar. Backsteg ångrar. Raderna blir gula ♪-markörer. |
 | **Stigge: Telepromter 3 – visa iPad-adress** | Visar adressen att skriva i Safari på iPaden (samma wifi). |
-| **Stigge: Nytt syntspår med Vital** | MIDI-spår med Vital, armat och redo för keyboard. |
-| **Stigge: Ljud till MIDI med NeuralNote** | Lägger NeuralNote på valt spår och förklarar stegen. |
+| **Stigge: Dela upp låten i stems** | Markera en Suno-WAV – fal.ai (Demucs) delar upp den i sång, trummor, bas, gitarr, piano och övrigt (ca 1,50 kr). Spåren hamnar i linje med originalet, som tystas. Körs i bakgrunden. fal-nyckeln sparas bara lokalt. |
+| **Stigge: Gör MIDI av spåret (NeuralNote)** | Markera en stem – NeuralNote läggs på den och ett nytt MIDI-spår med rätt instrument skapas under. |
+| **Stigge: Ge MIDI-spåret rätt ljud** | Meny med bas, synt, pad, piano, stråkar, gitarr, trummor. Föreslår utifrån spårets namn och laddar bästa installerade instrumentet (Vital, LABS, MT Power Drum Kit, annars ReaSynth). |
 | **Stigge: Spela in sång** | Nytt sångspår på ingång 1, armat, med inspelningstips första gången. |
 | **Stigge: Exportera färdig låt** | Öppnar exportfönstret med förklaring av WAV/MP3. |
 

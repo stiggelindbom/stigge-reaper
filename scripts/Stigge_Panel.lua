@@ -37,6 +37,8 @@ local function kolla_system()
       hjalp = "Vital är en gratis synt. Den används när du gör ett nytt syntspår. Ladda ner på vital.audio, installera VST3, och gör sedan Options → Preferences → Plug-ins → VST → Re-scan i REAPER." },
     { namn = "NeuralNote", ok = vst:find("neuralnote", 1, true) ~= nil,
       hjalp = "NeuralNote är ett gratis tillägg som lyssnar på ett ljudspår (t.ex. basen) och skriver ut noterna som MIDI. Sök på NeuralNote (GitHub), installera VST3 och gör Re-scan i REAPER." },
+    { namn = "fal-nyckel", ok = r.GetExtState("Stigge", "fal_nyckel") ~= "",
+      hjalp = "fal.ai-nyckeln behövs för att dela upp en låt i stems med AI. Den frågas efter första gången du gör det och sparas bara på den här datorn. Nyckeln finns i backoffice → 🔐 Valv. Du behöver också credits på fal.ai (Billing → Add credits)." },
     { namn = "iPad-koppling", ok = ini:find("csurf_%d+=HTTP") ~= nil and r.file_exists(RES .. "/reaper_www_root/telepromter.html"),
       hjalp = "REAPERs webbgränssnitt måste vara påslaget för att iPaden ska kunna visa texten. Det görs en gång: klicka på steget \"Koppla iPaden\" så får du instruktioner." },
   }
@@ -49,12 +51,12 @@ local function kolla_projekt()
   for i = 0, r.CountTracks(0) - 1 do
     local spar = r.GetTrack(0, i)
     local _, namn = r.GetSetMediaTrackInfo_String(spar, "P_NAME", "", false)
-    local lat = namn:match("^(.-) %(Suno%)$")
+    local lat = namn:match("^(.-) %(Suno%)$") or namn:match("^(.-) %(stems%)$")
     if lat then p.suno = true; p.latnamn = p.latnamn or lat end
     if namn:match("^Sång") and r.CountTrackMediaItems(spar) > 0 then p.sang = true end
     for f = 0, r.TrackFX_GetCount(spar) - 1 do
       local _, fx = r.TrackFX_GetFXName(spar, f, "")
-      if fx:lower():find("vital", 1, true) then p.vital = true end
+      if fx:match("^%w+i:") and namn:match("^MIDI") then p.vital = true end
     end
   end
   for i = 0, r.CountMediaItems(0) - 1 do
@@ -76,21 +78,21 @@ end
 
 ---------------------------------------------------------------- stegen
 local STEG = {
-  { titel = "Hämta låten från Suno",
-    kort = "Stems blir spår – med namn, färg och tempo",
-    lang = "Ladda först ner låtens stems från Suno (Download → Stems) till en mapp. Klicka sedan här och välj EN av filerna – alla stems i mappen läggs in som egna spår i en mapp med låtens namn. Du får skriva in tempot (BPM) och tonarten som står i din Suno-prompt, t.ex. 126 BPM, A-moll.",
+  { titel = "Lägg in låten",
+    kort = "En Suno-WAV delas upp med AI – eller stems direkt",
+    lang = "Har du bara en färdig WAV från Suno? Dra in den på ett spår, markera den och klicka – AI:n på fal.ai delar upp den i sång, trummor, bas, gitarr, piano och övrigt (ca 1,50 kr, 1–3 min). Har du redan stems från Suno? Kör i stället \"Stigge: Suno-import\" i Actions och välj en av stem-filerna.",
     klar = function(p) return p.suno end,
-    skript = "Stigge_Suno-import.lua" },
+    skript = "Stigge_Dela_upp_i_stems.lua" },
   { titel = "Gör MIDI av ett spår", valfri = true,
-    kort = "Noter ur t.ex. basen – så kan du byta ljud",
-    lang = "Markera ett spår (bäst: ett instrument i taget, t.ex. basen eller melodin) och klicka. NeuralNote lyssnar när du spelar upp och skriver ut noterna. Dra sedan ut MIDI-filen på ett syntspår. Varför? Då kan du byta Sunos ljud mot ett eget, ändra noter och göra egna versioner.",
+    kort = "Markera t.ex. Bas – noter + rätt ljud direkt",
+    lang = "Markera en stem (t.ex. Bas, Piano eller Övrigt) och klicka. NeuralNote läggs på stemmen och ett nytt MIDI-spår med rätt instrument skapas under. Spela låten, så skriver NeuralNote ut noterna – dra dem till MIDI-spåret. Varför? Då kan du byta Sunos ljud mot ett eget, ändra noter och göra egna versioner. (Fungerar inte bra på trummor.)",
     klar = function(p) return p.midi end,
     skript = "Stigge_Ljud_till_MIDI_NeuralNote.lua" },
-  { titel = "Nytt syntspår", valfri = true,
-    kort = "Vital laddas och är redo för keyboard",
-    lang = "Skapar ett nytt spår under det markerade, laddar synten Vital, och gör spåret redo att spela på med ditt MIDI-keyboard. Dra MIDI från NeuralNote hit, eller spela in egna toner. I Vital väljer du ljud uppe i mitten (pilarna bredvid ljudets namn).",
+  { titel = "Ge MIDI-spåret rätt ljud", valfri = true,
+    kort = "Bas, synt, pad, piano, stråkar, trummor …",
+    lang = "Markera ett MIDI-spår och klicka. En meny visar ljudtyper – förslaget (bocken) gissas från spårets namn. Programmet laddar bästa instrumentet du har: Vital för bas/synt/pad, LABS för piano och stråkar, MT Power Drum Kit för trummor. Inget spår markerat? Då skapas ett nytt MIDI-spår.",
     klar = function(p) return p.vital end,
-    skript = "Stigge_Nytt_syntspar_Vital.lua" },
+    skript = "Stigge_Ratt_ljud.lua" },
   { titel = "Lägg in låttexten",
     kort = "Texten som sångarna ska läsa på iPaden",
     lang = "Kopiera låttexten (t.ex. från Suno) och klicka här – eller välj en .txt-fil. Rader som [Chorus] och tomma rader hoppas över automatiskt. Texten sparas i projektet.",
@@ -175,7 +177,7 @@ local function rita()
   -- Rubrik och låtinfo
   font(1); farg(0xffffff); text("Stigge Studio", 20, 14)
   font(3); farg(0x9a9aa8)
-  local info = (projekt.latnamn or "Ingen Suno-låt inlagd ännu") ..
+  local info = (projekt.latnamn or "Ingen låt inlagd ännu") ..
     string.format("   ·   %g BPM", math.floor(projekt.bpm * 10 + 0.5) / 10) ..
     (projekt.tonart and ("   ·   " .. projekt.tonart) or "")
   text(info, 20, 48)
@@ -255,7 +257,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 580, 780, dock)
+gfx.init("Stigge Studio", 640, 780, dock)
 kolla_system()
 kolla_projekt()
 

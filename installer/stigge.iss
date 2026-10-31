@@ -34,6 +34,9 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Source: "..\scripts\*.lua"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\www\telepromter.html"; DestDir: "{userappdata}\REAPER\reaper_www_root"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{app}\Stigge_Nytt_syntspar_Vital.lua"
+
 [UninstallDelete]
 Type: files; Name: "{userappdata}\REAPER\reaper_www_root\telepromter.html"
 
