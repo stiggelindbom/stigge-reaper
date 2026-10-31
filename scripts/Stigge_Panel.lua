@@ -55,6 +55,7 @@ local function kolla_projekt()
     if lat then p.suno = true; p.latnamn = p.latnamn or lat end
     if namn:match("^Sång") and r.CountTrackMediaItems(spar) > 0 then p.sang = true end
     if namn == "Andningar" and r.CountTrackMediaItems(spar) > 0 then p.andningar = true end
+    if namn == "Refräng (sampel)" and r.CountTrackMediaItems(spar) > 0 then p.sampel = true end
     for f = 0, r.TrackFX_GetCount(spar) - 1 do
       local _, fx = r.TrackFX_GetFXName(spar, f, "")
       if fx:match("^%w+i:") and namn:match("^MIDI") then p.vital = true end
@@ -84,6 +85,11 @@ local STEG = {
     lang = "Har du bara en färdig WAV från Suno? Dra in den på ett spår, markera den och klicka – AI:n på fal.ai delar upp den i sång, trummor, bas, gitarr, piano och övrigt (ca 1,50 kr, 1–3 min). Har du redan stems från Suno? Kör i stället \"Stigge: Suno-import\" i Actions och välj en av stem-filerna.",
     klar = function(p) return p.suno end,
     skript = "Stigge_Dela_upp_i_stems.lua" },
+  { titel = "Sampla refrängen från en gammal låt", valfri = true,
+    kort = "Gammal refräng + ny musik och nya verser",
+    lang = "Dela upp originallåten i stems (steget ovanför) så får du sången för sig. Dra en tidsmarkering över refrängen, klicka på Original-sång och klicka här. Programmet räknar ut originalets tempo från refrängens längd, sträcker den till din låts tempo utan att ändra tonhöjden, byter tonart om du vill och lägger den på jämn takt. Du får också en Suno-mall för nya verser och musik i samma tempo och tonart.",
+    klar = function(p) return p.sampel end,
+    skript = "Stigge_Sampla_refrang.lua" },
   { titel = "Gör MIDI av ett spår", valfri = true,
     kort = "Markera t.ex. Bas – noter + rätt ljud direkt",
     lang = "Markera en stem (t.ex. Bas, Piano eller Övrigt) och klicka. NeuralNote läggs på stemmen och ett nytt MIDI-spår med rätt instrument skapas under. Spela låten, så skriver NeuralNote ut noterna – dra dem till MIDI-spåret. Varför? Då kan du byta Sunos ljud mot ett eget, ändra noter och göra egna versioner. (Fungerar inte bra på trummor.)",
@@ -267,7 +273,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 640, 840, dock)
+gfx.init("Stigge Studio", 640, 900, dock)
 kolla_system()
 kolla_projekt()
 
