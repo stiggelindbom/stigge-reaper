@@ -179,6 +179,9 @@ local function rita()
   local W = gfx.w
   farg(0x15151b); gfx.rect(0, 0, W, gfx.h, 1)
   hjalptext = nil
+  if inom(W - 216, gfx.h - 38, 90, 26) then
+    hjalptext = "SQ-5-bryggan: spela in hela spelningen från mixern (en kanal per spår), spela backing/stems genom SQ:n på egna kanaler, virtuell soundcheck, och scenbyten/mute som byts automatiskt på rätt ställe i låten."
+  end
 
   -- Rubrik och låtinfo
   font(1); farg(0xffffff); text("Stigge Studio", 20, 14)
@@ -254,6 +257,7 @@ local function rita()
     oppna_vid_start = not oppna_vid_start
     r.SetExtState(EXT, "oppna_vid_start", oppna_vid_start and "1" or "0", true)
   end
+  if knapp("SQ-5", W - 216, fy, 90, 26) then kor_skript("Stigge_SQ5.lua") end
   if knapp(gfx.dock(-1) & 1 == 1 and "Flytande" or "Docka", W - 116, fy, 96, 26) then
     gfx.dock(gfx.dock(-1) & 1 == 1 and 0 or 1)
   end
