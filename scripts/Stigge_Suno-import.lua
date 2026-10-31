@@ -4,6 +4,7 @@
 -- ett spår per stem, med namn och färg, i en mapp-spår med låtens namn.
 
 local r = reaper
+local G = dofile(({r.get_action_context()})[2]:match("^(.*)[/\\]") .. "/stigge_gemensamt.lua")
 
 local LJUD = { wav = 4, flac = 3, aif = 2, aiff = 2, mp3 = 1, ogg = 1, m4a = 1 }
 
@@ -125,3 +126,5 @@ r.PreventUIRefresh(-1)
 r.TrackList_AdjustWindows(false)
 r.UpdateArrange()
 r.Undo_EndBlock("Stigge: Suno-import (" .. #stems .. " stems)", -1)
+
+G.fraga_andningar()

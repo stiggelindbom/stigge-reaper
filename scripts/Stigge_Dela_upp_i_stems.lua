@@ -266,7 +266,8 @@ local function nasta_steg()
       "Klart! Låten är uppdelad i " .. #nedladdningar .. " spår:\n" .. table.concat(lista, "\n") ..
       "\n\nOriginalet är tystat (mute) så att inget låter dubbelt.\n" ..
       "Filerna sparades i:\n" .. mal_mapp ..
-      "\n\nNästa steg: markera t.ex. Bas och kör \"Gör MIDI av spåret\" i panelen.", "Dela upp i stems", 0)
+      "\n\nNu kan du välja att lägga in naturliga andetag i sången.", "Dela upp i stems", 0)
+    G.fraga_andningar()
   end
 end
 

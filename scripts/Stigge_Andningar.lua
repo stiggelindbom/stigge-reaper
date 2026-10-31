@@ -2,7 +2,8 @@
 -- @author Stig Lindbom
 -- AI-sång (t.ex. från Suno) saknar ofta naturliga andetag. Det här verktyget
 -- lägger ett inandningsljud precis före varje textrad, med hjälp av
--- telepromterns texttider (de gula ♪-markörerna).
+-- programmet lyssnar på sångspåret och hittar var sången börjar efter en paus
+-- (eller använder telepromterns texttider om det inte finns något sångspår).
 -- Andningsljuden tas från mappen "Andningar" – egna inspelningar eller
 -- skapade med AI (ElevenLabs via fal.ai, kostar under 1 öre).
 
@@ -15,24 +16,115 @@ local ANDMAPP = r.GetResourcePath() .. "/Scripts/Stigge/Andningar"
 local SPARNAMN = "Andningar"
 local MARGINAL = 0.04 -- andningen slutar så här långt före raden (sek)
 
----------------------------------------------------------------- finns texttider?
-local rader = G.textmarkorer()
-if #rader == 0 then
-  r.ShowMessageBox(
-    "Andningarna placeras precis före varje sångrad – då behöver programmet veta när raderna börjar.\n\n" ..
-    "Gör först:\n1. \"Lägg in låttexten\"\n2. \"Sätt tider på texten\"\n\nKör sedan det här igen.",
-    "Andningar", 0)
-  return
+-- Körs automatiskt efter Suno-import / stem-uppdelning? (val: kvinna, man, egna)
+local AUTO = r.GetExtState("Stigge", "andningar_auto")
+if AUTO ~= "" then r.DeleteExtState("Stigge", "andningar_auto", false) end
+
+---------------------------------------------------------------- när börjar sångfraserna?
+-- Hitta AI-sångspåret (Original-sång från stem-uppdelningen eller Vocals från Suno).
+-- Egna inspelningar ("Sång 1", "Sång 2" …) har redan riktiga andetag och hoppas över.
+local function hitta_sangspar()
+  local basta, poang = nil, 0
+  for i = 0, r.CountTracks(0) - 1 do
+    local t = r.GetTrack(0, i)
+    local _, n = r.GetSetMediaTrackInfo_String(t, "P_NAME", "", false)
+    local l = n:lower()
+    local ar_sang = l:find("sång", 1, true) or l:find("vocal", 1, true) or l:find("acapella", 1, true)
+    local ar_kor = l:find("backing", 1, true) or l:find("kör", 1, true)
+    if ar_sang and not ar_kor and n ~= SPARNAMN and not n:match("^Sång %d") and r.CountTrackMediaItems(t) > 0 then
+      local take = r.GetActiveTake(r.GetTrackMediaItem(t, 0))
+      if take and not r.TakeIsMIDI(take) then
+        local p = (l:find("original", 1, true) or l:find("vocal", 1, true)) and 2 or 1
+        if p > poang then basta, poang = t, p end
+      end
+    end
+  end
+  return basta
+end
+
+-- Lyssnar igenom sångspåret och hittar var sången börjar efter en paus.
+-- Returnerar { {pos = sekunder, paus = pausens längd}, … }
+local function fraser_i(spar)
+  local SR, F = 8000, 160 -- 20 ms-fönster
+  local niv = {}
+  for it = 0, r.CountTrackMediaItems(spar) - 1 do
+    local item = r.GetTrackMediaItem(spar, it)
+    local take = r.GetActiveTake(item)
+    if take and not r.TakeIsMIDI(take) and r.GetMediaItemInfo_Value(item, "B_MUTE") == 0 then
+      local ipos = r.GetMediaItemInfo_Value(item, "D_POSITION")
+      local ilen = r.GetMediaItemInfo_Value(item, "D_LENGTH")
+      local acc = r.CreateTakeAudioAccessor(take)
+      local buf = r.new_array(SR)
+      local t = 0
+      while t < ilen do
+        buf.clear()
+        r.GetAudioAccessorSamples(acc, SR, 1, t, SR, buf)
+        local b = buf.table()
+        for w = 0, SR // F - 1 do
+          local sum = 0
+          for k = 1, F do local v = b[w * F + k] or 0; sum = sum + v * v end
+          niv[#niv + 1] = { t = ipos + t + w * F / SR, db = 10 * math.log(sum / F + 1e-12, 10) }
+        end
+        t = t + 1
+      end
+      r.DestroyAudioAccessor(acc)
+    end
+  end
+  if #niv < 50 then return {} end
+
+  -- Tröskel: en bit under sångens normala styrka (tål läckage från komp i stemmen)
+  local sorterat = {}
+  for i, x in ipairs(niv) do sorterat[i] = x.db end
+  table.sort(sorterat)
+  local topp = sorterat[math.floor(#sorterat * 0.95)]
+  local trosk = math.max(topp - 24, -55)
+
+  local fraser, tyst = {}, 0
+  for i, x in ipairs(niv) do
+    if x.db < trosk then
+      tyst = tyst + 1
+    else
+      -- Ljudet måste hålla i sig (minst 6 av 8 fönster) – annars är det ett klick eller ett andetag
+      local haller = 0
+      for k = i, math.min(i + 7, #niv) do if niv[k].db >= trosk then haller = haller + 1 end end
+      local paus = tyst * F / SR
+      if haller >= 6 and paus >= 0.3 then
+        local forra = fraser[#fraser]
+        if not forra or x.t - forra.pos >= 1.0 then
+          fraser[#fraser + 1] = { pos = x.t, paus = paus }
+        end
+      end
+      tyst = 0
+    end
+  end
+  return fraser
+end
+
+-- Var ska andningarna in? Helst där sången faktiskt börjar efter pauser;
+-- annars telepromterns texttider.
+local function hamta_tider()
+  local sang = hitta_sangspar()
+  if sang then
+    local f = fraser_i(sang)
+    if #f > 0 then return f, sang end
+  end
+  local tider = {}
+  for n, m in ipairs(G.textmarkorer()) do
+    local glapp = n == 1 and 3 or (m.pos - tider[n - 1].pos)
+    tider[n] = { pos = m.pos, paus = math.min(glapp * 0.35, 1.5) }
+  end
+  return tider, nil
 end
 
 ---------------------------------------------------------------- andningsljud
-local function hitta_ljud()
+local function hitta_ljud(filter)
   local lista = {}
   local i = 0
   while true do
     local f = r.EnumerateFiles(ANDMAPP, i)
     if not f then break end
-    if f:lower():match("%.wav$") or f:lower():match("%.mp3$") then
+    local passar = not filter or (filter == "egna" and not f:match("^AI%-")) or f:match("^AI%-" .. filter)
+    if passar and (f:lower():match("%.wav$") or f:lower():match("%.mp3$")) then
       local src = r.PCM_Source_CreateFromFile(ANDMAPP .. "/" .. f)
       if src then
         local l = r.GetMediaSourceLength(src)
@@ -48,21 +140,28 @@ end
 
 ---------------------------------------------------------------- placera
 local function placera(ljud)
+  local tider, sang = hamta_tider()
+  if #tider == 0 then
+    r.ShowMessageBox(
+      "Hittade inget sångspår att lyssna på, och inga texttider.\n\n" ..
+      "Andningarna läggs där sången börjar efter en paus. Det behövs antingen:\n" ..
+      "• ett sångspår från Suno (t.ex. \"Original-sång\" efter \"Dela upp i stems\"), eller\n" ..
+      "• texttider från telepromtern (\"Lägg in låttexten\" + \"Sätt tider\").", "Andningar", 0)
+    return
+  end
   -- Hitta eller skapa spåret "Andningar" (läggs under sångspåret)
-  local spar, sang
+  local spar
   for i = 0, r.CountTracks(0) - 1 do
     local t = r.GetTrack(0, i)
     local _, n = r.GetSetMediaTrackInfo_String(t, "P_NAME", "", false)
     if n == SPARNAMN then spar = t end
-    local l = n:lower()
-    if not sang and (l:find("sång", 1, true) or l:find("vocal", 1, true)) then sang = t end
   end
 
   r.Undo_BeginBlock()
   r.PreventUIRefresh(1)
   if spar then
     if r.CountTrackMediaItems(spar) > 0 then
-      local svar = r.ShowMessageBox("Det finns redan andningar. Ersätta dem med nya?", "Andningar", 1)
+      local svar = AUTO ~= "" and 1 or r.ShowMessageBox("Det finns redan andningar. Ersätta dem med nya?", "Andningar", 1)
       if svar ~= 1 then r.PreventUIRefresh(-1) r.Undo_EndBlock("", -1) return end
       for i = r.CountTrackMediaItems(spar) - 1, 0, -1 do
         r.DeleteTrackMediaItem(spar, r.GetTrackMediaItem(spar, i))
@@ -91,16 +190,16 @@ local function placera(ljud)
   if #langa == 0 then langa = ljud end
 
   local antal, forra_slut, senaste = 0, -1, nil
-  for n, rad in ipairs(rader) do
-    local glapp = n == 1 and 99 or (rad.pos - rader[n - 1].pos)
-    -- Lång paus före raden = djupt andetag, tätt = kort
-    local grupp = glapp > 4 and langa or korta
+  for _, rad in ipairs(tider) do
+    -- Lång paus före frasen = djupt andetag, kort paus = snabbt andetag
+    local grupp = rad.paus > 1.2 and langa or korta
     local val
     repeat val = grupp[math.random(#grupp)] until #grupp == 1 or val ~= senaste
     senaste = val
-    local langd = math.min(val.langd, math.max(0.25, glapp * 0.35))
+    -- Andetaget måste få plats i pausen
+    local langd = math.min(val.langd, rad.paus - 0.08)
     local pos = rad.pos - MARGINAL - langd
-    if pos >= 0 and pos > forra_slut + 0.05 then
+    if langd >= 0.2 and pos >= 0 and pos > forra_slut + 0.05 then
       local item = r.AddMediaItemToTrack(spar)
       local take = r.AddTakeToMediaItem(item)
       r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile(val.fil))
@@ -121,13 +220,17 @@ local function placera(ljud)
   r.UpdateArrange()
   r.Undo_EndBlock("Stigge: andningar (" .. antal .. ")", -1)
 
+  local sangnamn
+  if sang then _, sangnamn = r.GetSetMediaTrackInfo_String(sang, "P_NAME", "", false) end
   r.ShowMessageBox(
-    antal .. " andningar är inlagda på spåret \"" .. SPARNAMN .. "\", precis före sångraderna.\n\n" ..
+    antal .. " andningar är inlagda på spåret \"" .. SPARNAMN .. "\", precis där sången börjar efter en paus" ..
+    (sangnamn and (" (programmet lyssnade på \"" .. sangnamn .. "\")") or " (enligt texttiderna)") .. ".\n\n" ..
     "• För starka/svaga? Dra i volymen på spåret Andningar.\n" ..
     "• En andning på fel ställe? Dra den, eller markera och tryck Delete.\n" ..
     "• Låter för likt? Lägg fler egna andningsljud i mappen och kör igen.\n" ..
     "• Ångra allt: Ctrl+Z.\n\n" ..
-    "Tips: djupa andetag hamnar efter längre pauser, korta mellan täta rader – precis som en riktig sångare.",
+    "Djupa andetag hamnar efter längre pauser, korta mellan täta fraser – precis som en riktig sångare.\n" ..
+    "Har Suno-sången redan egna andetag kan det bli dubbelt – sänk då spåret Andningar eller ta bort dem som stör.",
     "Andningar", 0)
 end
 
@@ -188,7 +291,7 @@ local function skapa_med_ai(roest)
       steg = "laddar"
       r.defer(loop)
     else
-      local ljud = hitta_ljud()
+      local ljud = hitta_ljud(roest)
       if #ljud == 0 then
         r.ShowMessageBox("Andningarna kunde inte laddas ner. Försök igen.", "Andningar", 0)
         return
@@ -200,6 +303,15 @@ local function skapa_med_ai(roest)
 end
 
 ---------------------------------------------------------------- start
+if AUTO ~= "" then
+  local egna = hitta_ljud(AUTO)
+  if #egna > 0 then placera(egna)
+  elseif AUTO == "egna" then
+    r.ShowMessageBox("Det finns inga egna andningsljud ännu. Kör \"Lägg in andningar\" i panelen och välj hur du vill skapa dem.", "Andningar", 0)
+  else skapa_med_ai(AUTO) end
+  return
+end
+
 local ljud = hitta_ljud()
 local val = G.meny({
   (#ljud > 0 and "!" or "") .. "Lägg in andningar (" .. #ljud .. " andningsljud i mappen)",

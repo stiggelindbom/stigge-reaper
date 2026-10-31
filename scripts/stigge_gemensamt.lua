@@ -273,4 +273,26 @@ function M.meny(rader)
   return val
 end
 
+-- Kör ett annat Stigge-verktyg som egen åtgärd (eget fönster, egen bakgrundsloop)
+function M.kor_skript(fil)
+  local id = r.AddRemoveReaScript(true, 0, M.skriptmapp() .. "/" .. fil, true)
+  if id and id ~= 0 then r.Main_OnCommand(id, 0) end
+end
+
+-- Efter Suno-import / stem-uppdelning: lägga in andningar direkt?
+function M.fraga_andningar()
+  local senast = r.GetExtState("Stigge", "andningar_val")
+  local VAL = { "kvinna", "man", "egna" }
+  local rader = { "#Lägga in naturliga andetag i sången?" }
+  local text = { "Ja – kvinnoröst", "Ja – mansröst", "Ja – mina egna andningsljud" }
+  for i, t in ipairs(text) do rader[#rader + 1] = (VAL[i] == senast and "!" or "") .. t end
+  rader[#rader + 1] = "Nej, inte nu"
+  local val = M.meny(rader)
+  local v = VAL[val - 1]
+  if not v then return end
+  r.SetExtState("Stigge", "andningar_val", v, true)
+  r.SetExtState("Stigge", "andningar_auto", v, false)
+  M.kor_skript("Stigge_Andningar.lua")
+end
+
 return M
