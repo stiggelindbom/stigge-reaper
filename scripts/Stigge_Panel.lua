@@ -133,6 +133,76 @@ local STEG = {
     skript = "Stigge_Exportera.lua" },
 }
 
+---------------------------------------------------------------- uppdateringar
+-- Kollar GitHub efter en nyare version (en gång när panelen startar) och
+-- uppdaterar med ett klick: laddar ner zip-filen, packar upp och installerar.
+local REPO = "stiggelindbom/stigge-reaper"
+local min_version = (function()
+  local f = io.open(mapp .. "/version.txt")
+  if not f then return "0" end
+  local v = (f:read("*l") or "0"):match("^%s*(.-)%s*$")
+  f:close()
+  return v
+end)()
+
+local function nyare(a, b) -- är a nyare än b? ("0.1.10" > "0.1.9")
+  local x, y = {}, {}
+  for n in a:gmatch("%d+") do x[#x + 1] = tonumber(n) end
+  for n in b:gmatch("%d+") do y[#y + 1] = tonumber(n) end
+  for i = 1, math.max(#x, #y) do
+    local p, q = x[i] or 0, y[i] or 0
+    if p ~= q then return p > q end
+  end
+  return false
+end
+
+local uppd = { steg = "kollar", jobb = nil, version = nil, zip = nil, text = nil }
+uppd.jobb = G.starta("uppdatering-koll", {
+  'curl.exe -sS -L --max-time 20 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/' .. REPO ..
+  '/releases/latest" -o "' .. G.win(G.TMP .. "/uppdatering-koll.ut") .. '"' })
+
+local function uppdatering_tick()
+  if uppd.jobb and not G.klart(uppd.jobb) then return end
+  if uppd.steg == "kollar" then
+    uppd.jobb = nil
+    local data = G.json(G.las(G.TMP .. "/uppdatering-koll.ut") or "")
+    if type(data) ~= "table" or not data.tag_name then
+      uppd.steg = "privat" -- inget svar (t.ex. privat projekt eller inget nät)
+      return
+    end
+    local v = data.tag_name:gsub("^v", "")
+    for _, a in ipairs(data.assets or {}) do
+      if type(a.name) == "string" and a.name:match("%.zip$") then uppd.zip = a.browser_download_url end
+    end
+    if uppd.zip and nyare(v, min_version) then uppd.version, uppd.steg = v, "finns" else uppd.steg = "senaste" end
+  elseif uppd.steg == "laddar" then
+    uppd.jobb = nil
+    local inst = G.TMP .. "/uppdatering/Stigge-verktyg-for-REAPER-" .. uppd.version .. "/INSTALLERA_STIGGE.lua"
+    if not r.file_exists(inst) then
+      uppd.steg = "finns"
+      r.ShowMessageBox("Uppdateringen kunde inte laddas ner. Försök igen om en stund – eller ladda ner zip-filen själv från GitHub.", "Stigge Studio", 0)
+      return
+    end
+    -- Installationen körs som egen åtgärd ett ögonblick efter att panelen stängts – sedan öppnas den nya panelen
+    r.SetExtState(EXT, "uppdatering_pagar", "1", false)
+    local id = r.AddRemoveReaScript(true, 0, inst, true)
+    uppd.steg = "installerar"
+    if id and id ~= 0 then r.Main_OnCommand(id, 0) end
+  end
+end
+
+local function starta_uppdatering()
+  local zip = G.TMP .. "/uppdatering.zip"
+  local ut = G.TMP .. "/uppdatering"
+  uppd.steg = "laddar"
+  uppd.jobb = G.starta("uppdatering-ladda", {
+    'if exist "' .. G.win(ut) .. '" rmdir /s /q "' .. G.win(ut) .. '"',
+    'mkdir "' .. G.win(ut) .. '"',
+    'curl.exe -sS -L -f --max-time 120 -o "' .. G.win(zip) .. '" "' .. uppd.zip .. '"',
+    'tar.exe -xf "' .. G.win(zip) .. '" -C "' .. G.win(ut) .. '"',
+  })
+end
+
 ---------------------------------------------------------------- ritning
 local function farg(hex, a)
   gfx.set(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, a or 1)
@@ -185,6 +255,9 @@ local function rita()
   local W = gfx.w
   farg(0x15151b); gfx.rect(0, 0, W, gfx.h, 1)
   hjalptext = nil
+  if inom(W - 326, gfx.h - 38, 100, 26) then
+    hjalptext = "Till Claude: samlar ihop versioner, ljudkort, tillägg, projektets spår och verktygens logg och lägger det i urklipp. Klistra in i chatten med Claude (Ctrl+V) – då ser Claude exakt hur det ser ut hos dig. Inga nycklar tas med."
+  end
   if inom(W - 216, gfx.h - 38, 90, 26) then
     hjalptext = "SQ5+-bryggan: spela in hela spelningen från mixern (en kanal per spår), spela backing/stems genom SQ:n på egna kanaler, virtuell soundcheck, och scenbyten/mute som byts automatiskt på rätt ställe i låten."
   end
@@ -196,6 +269,23 @@ local function rita()
     string.format("   ·   %g BPM", math.floor(projekt.bpm * 10 + 0.5) / 10) ..
     (projekt.tonart and ("   ·   " .. projekt.tonart) or "")
   text(info, 20, 48)
+
+  -- Uppdatering: gul knapp uppe till höger när en ny version finns
+  if uppd.steg == "finns" or uppd.steg == "laddar" then
+    local etikett = uppd.steg == "laddar" and "Uppdaterar …" or ("Uppdatera till " .. uppd.version)
+    if knapp(etikett, W - 196, 14, 176, 30, true) and uppd.steg == "finns" then starta_uppdatering() end
+    if inom(W - 196, 14, 176, 30) then
+      hjalptext = "En ny version av Stigge-verktygen finns (" .. uppd.version .. ", du har " .. min_version .. "). Klicka så laddas den ner och installeras – panelen startar om av sig själv."
+    end
+  else
+    font(3); farg(0x6a6a78)
+    local vt = "v" .. min_version .. (uppd.steg == "senaste" and "  ✓ senaste" or "")
+    local tw = gfx.measurestr(vt)
+    text(vt, W - tw - 20, 22)
+    if uppd.steg == "privat" and inom(W - tw - 20, 18, tw, 20) then
+      hjalptext = "Kunde inte söka efter nya versioner. Antingen finns inget internet, eller så är GitHub-projektet stigge-reaper privat (då kan REAPER inte se versionerna). Gör projektet publikt så fungerar uppdateringsknappen."
+    end
+  end
 
   -- Hitta nästa steg (första ej klara som inte är valfritt)
   local nasta
@@ -263,6 +353,7 @@ local function rita()
     oppna_vid_start = not oppna_vid_start
     r.SetExtState(EXT, "oppna_vid_start", oppna_vid_start and "1" or "0", true)
   end
+  if knapp("Till Claude", W - 326, fy, 100, 26) then kor_skript("Stigge_Rapport_till_Claude.lua") end
   if knapp("SQ5+", W - 216, fy, 90, 26) then kor_skript("Stigge_SQ5.lua") end
   if knapp(gfx.dock(-1) & 1 == 1 and "Flytande" or "Docka", W - 116, fy, 96, 26) then
     gfx.dock(gfx.dock(-1) & 1 == 1 and 0 or 1)
@@ -354,11 +445,19 @@ local function loop()
   if nu - senast_system > 10 then kolla_system(); senast_system = nu end
 
   slappta_filer()
+  uppdatering_tick()
+  if uppd.steg == "installerar" then gfx.quit() return end -- nya panelen öppnas av installationen
   mus.x, mus.y = gfx.mouse_x, gfx.mouse_y
   local ner = gfx.mouse_cap & 1 == 1
   mus.klick = ner and not mus.ner
   mus.ner = ner
-  rita()
+  local ok, fel = xpcall(rita, debug.traceback)
+  if not ok then
+    G.logg("Panelen kraschade: " .. tostring(fel))
+    gfx.quit()
+    r.ShowMessageBox("Oj – panelen stötte på ett fel och stängdes.\n\nTryck på \"Till Claude\" (Actions → Stigge: Rapport till Claude) och klistra in rapporten i chatten, så rättar Claude felet.", "Stigge Studio", 0)
+    return
+  end
   r.defer(loop)
 end
 

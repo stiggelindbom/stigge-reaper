@@ -40,6 +40,10 @@ Options → Preferences → Control/OSC/web → Add → *Web browser interface*,
 Default interface: `telepromter.html`. Kör sedan "Telepromter 3" för adressen.
 På iPaden: tryck på skärmen för textstorlek, spegelvänd (för telepromterglas) och ljus/mörk.
 
+## Uppdatera och felsöka
+- **Uppdatera:** panelen kollar själv efter nya versioner när den startar. Finns en ny visas en gul knapp *Uppdatera till x.y.z* uppe till höger – ett klick så laddas den ner och installeras (kräver att GitHub-projektet är publikt).
+- **Till Claude:** knappen längst ner i panelen samlar versioner, ljudkort, tillägg, projektets spår och verktygens logg och lägger det i urklipp. Klistra in i chatten med Claude. Inga nycklar tas med.
+
 ## Utveckling
 - `npm install && npm run kolla` – syntaxkontroll av Lua-skripten.
 - Push till `main` bygger en test-installer (Actions → artefakter). En tagg `v0.1.0` gör en release.

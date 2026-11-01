@@ -295,4 +295,11 @@ function M.fraga_andningar()
   M.kor_skript("Stigge_Andningar.lua")
 end
 
+-- Logg som "Rapport till Claude" tar med (för felsökning). Inga nycklar här!
+function M.logg(text)
+  r.RecursiveCreateDirectory(M.TMP, 0)
+  local f = io.open(M.TMP .. "/logg.txt", "ab")
+  if f then f:write(os.date("%Y-%m-%d %H:%M:%S ") .. tostring(text):gsub("\n", " | ") .. "\n") f:close() end
+end
+
 return M

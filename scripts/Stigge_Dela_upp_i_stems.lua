@@ -88,6 +88,7 @@ local aktivt, nasta_paus
 local nedladdningar, mal_mapp
 
 local function avbryt(meddelande)
+  G.logg("Dela upp i stems – fel: " .. meddelande)
   steg = "fel"
   status = meddelande
   gfx.quit()

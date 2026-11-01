@@ -10,6 +10,9 @@ local RES = r.GetResourcePath()
 local MAL = RES .. "/Scripts/Stigge"
 local WWW = RES .. "/reaper_www_root"
 
+local UPPDATERING = r.GetExtState("Stigge", "uppdatering_pagar") == "1"
+r.DeleteExtState("Stigge", "uppdatering_pagar", false)
+
 local function kopiera(fran, till)
   local f = io.open(fran, "rb")
   if not f then return false end
@@ -22,6 +25,7 @@ local function kopiera(fran, till)
   return true
 end
 
+local function installera()
 -- Hitta skriptmappen bredvid den här filen
 local skript_mapp = kalla .. "/scripts"
 if not r.file_exists(skript_mapp .. "/stigge_gemensamt.lua") then
@@ -30,9 +34,9 @@ if not r.file_exists(skript_mapp .. "/stigge_gemensamt.lua") then
     "Installera Stigge-verktyg", 0)
   return
 end
-
 r.RecursiveCreateDirectory(MAL, 0)
 r.RecursiveCreateDirectory(WWW, 0)
+kopiera(kalla .. "/VERSION", MAL .. "/version.txt")
 
 local antal, fel = 0, {}
 local i = 0
@@ -70,10 +74,19 @@ end
 -- Registrera åtgärderna och öppna panelen direkt (ingen omstart behövs)
 dofile(MAL .. "/stigge_registrera.lua")
 
-if #fel == 0 then
-  r.ShowMessageBox("Klart! " .. antal .. " filer installerade.\n\n" ..
+local version = "?"
+local vf = io.open(MAL .. "/version.txt")
+if vf then version = (vf:read("*l") or "?"):match("^%s*(.-)%s*$"); vf:close() end
+if UPPDATERING then
+  r.AddRemoveReaScript(false, 0, sokvag, true) -- ta bort den tillfälliga installationsåtgärden
+  if #fel == 0 then r.ShowMessageBox("Uppdaterat till version " .. version .. "!", "Stigge Studio", 0) end
+elseif #fel == 0 then
+  r.ShowMessageBox("Klart! " .. antal .. " filer installerade (version " .. version .. ").\n\n" ..
     "Stigge Studio-panelen öppnas nu – och varje gång du startar REAPER.\n" ..
     "Alla verktyg finns också i Actions-listan (tryck ?) – sök på \"Stigge\".\n\n" ..
     "Uppdatering senare: ladda ner nya zip-filen och kör installationen igen på samma sätt.",
     "Installera Stigge-verktyg", 0)
 end
+end
+
+if UPPDATERING then r.defer(installera) else installera() end
