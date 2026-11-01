@@ -71,6 +71,7 @@ local function kolla_projekt()
   p.tonart = ton ~= "" and ton or nil
   p.bpm = r.Master_GetTempo()
   p.exporterad = select(2, r.GetProjExtState(0, EXT, "exporterad")) == "1"
+  p.tomt = r.CountMediaItems(0) == 0
   projekt = p
 end
 
@@ -202,6 +203,8 @@ local function starta_uppdatering()
     'tar.exe -xf "' .. G.win(zip) .. '" -C "' .. G.win(ut) .. '"',
   })
 end
+
+local hantera_filer -- definieras under "dra och släpp"
 
 ---------------------------------------------------------------- ritning
 local function farg(hex, a)
@@ -341,8 +344,31 @@ local function rita()
   -- Hjälprutan
   local hy = y
   farg(0x20202a); gfx.rect(10, hy, W - 20, gfx.h - hy - 50, 1)
+  if projekt.tomt and not hjalptext then
+    -- Stor, tydlig släppyta: streckad ram, pil och text
+    local bx, by, bw, bh = 24, hy + 12, W - 48, gfx.h - hy - 74
+    local over = inom(bx, by, bw, bh)
+    farg(over and 0x2a2614 or 0x1c1c24); gfx.rect(bx, by, bw, bh, 1)
+    farg(0xf5c518)
+    for x = bx, bx + bw - 12, 18 do gfx.line(x, by, x + 9, by, 1); gfx.line(x, by + bh, x + 9, by + bh, 1) end
+    for yy = by, by + bh - 12, 18 do gfx.line(bx, yy, bx, yy + 9, 1); gfx.line(bx + bw, yy, bx + bw, yy + 9, 1) end
+    local cx, cy = bx + bw / 2, by + bh / 2 - 26
+    for d = -2, 2 do gfx.line(cx + d, cy - 22, cx + d, cy + 6, 1) end -- pil ner
+    gfx.triangle(cx - 12, cy + 2, cx + 12, cy + 2, cx, cy + 16)
+    font(2); farg(0xffffff)
+    local t1 = "Dra in din låt hit (WAV eller MP3)"
+    local tw = gfx.measurestr(t1); text(t1, cx - tw / 2, cy + 26)
+    font(3); farg(0xbbbbc5)
+    local t2 = "från Utforskaren – eller klicka här för att välja fil"
+    tw = gfx.measurestr(t2); text(t2, cx - tw / 2, cy + 54)
+    if over and mus.klick then
+      local ok, fil = r.GetUserFileNameForRead("", "Välj låten (WAV/MP3) eller en Suno-stem", "*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a")
+      if ok and fil ~= "" then hantera_filer({ fil }) end
+    end
+  else
   font(4); farg(0xd8d8e0)
   radbryt(hjalptext or "Håll musen över ett steg för att läsa vad det gör och varför. Det gula steget är det du borde göra härnäst. Steg med bock är klara – du kan alltid köra dem igen.", 22, hy + 10, W - 44, 21)
+  end
 
   -- Fot
   local fy = gfx.h - 38
@@ -403,6 +429,10 @@ local function slappta_filer()
   end
   if i == 0 then return end
   gfx.getdropfile(-1) -- töm listan
+  hantera_filer(filer)
+end
+
+hantera_filer = function(filer)
   if #filer == 0 then
     r.ShowMessageBox("Det där var ingen ljudfil. Dra in en WAV, MP3, FLAC eller AIFF.", "Stigge Studio", 0)
     return
