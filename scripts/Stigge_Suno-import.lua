@@ -33,7 +33,12 @@ local function typ_for(namn)
   return #TYPER + 1, OVRIGT
 end
 
-local ok, fil = r.GetUserFileNameForRead("", "Välj EN av stem-filerna – hela mappen läggs in", "*.wav;*.flac;*.aif;*.aiff;*.mp3;*.ogg;*.m4a")
+-- Filen kan komma från panelen (dragen och släppt) – annars frågar vi
+local ok, fil = true, r.GetExtState("Stigge", "suno_import_fil")
+r.DeleteExtState("Stigge", "suno_import_fil", false)
+if fil == "" then
+  ok, fil = r.GetUserFileNameForRead("", "Välj EN av stem-filerna – hela mappen läggs in", "*.wav;*.flac;*.aif;*.aiff;*.mp3;*.ogg;*.m4a")
+end
 if not ok or fil == "" then return end
 local mapp = fil:match("^(.*)[/\\]")
 if not mapp then return end

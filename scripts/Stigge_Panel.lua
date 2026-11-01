@@ -192,7 +192,7 @@ local function rita()
   -- Rubrik och låtinfo
   font(1); farg(0xffffff); text("Stigge Studio", 20, 14)
   font(3); farg(0x9a9aa8)
-  local info = (projekt.latnamn or "Ingen låt inlagd ännu") ..
+  local info = (projekt.latnamn or "Ingen låt ännu – dra in en WAV/MP3 här i panelen") ..
     string.format("   ·   %g BPM", math.floor(projekt.bpm * 10 + 0.5) / 10) ..
     (projekt.tonart and ("   ·   " .. projekt.tonart) or "")
   text(info, 20, 48)
@@ -278,6 +278,70 @@ kolla_system()
 kolla_projekt()
 
 local senast, senast_system = 0, r.time_precise()
+---------------------------------------------------------------- dra och släpp
+local LJUDFIL = { wav = true, mp3 = true, flac = true, aif = true, aiff = true, ogg = true, m4a = true }
+
+local function lagg_in_fil(fil)
+  r.Undo_BeginBlock()
+  local index = r.CountTracks(0)
+  r.InsertTrackAtIndex(index, true)
+  local spar = r.GetTrack(0, index)
+  local namn = (fil:match("([^/\\]+)$") or fil):gsub("%.[^.]+$", "")
+  r.GetSetMediaTrackInfo_String(spar, "P_NAME", namn, true)
+  r.SetOnlyTrackSelected(spar)
+  r.Main_OnCommand(40914, 0) -- senast rört spår
+  r.Main_OnCommand(40289, 0) -- avmarkera alla klipp
+  r.SetEditCurPos(0, false, false)
+  r.InsertMedia(fil, 0)
+  local item = r.GetTrackMediaItem(spar, 0)
+  if item then r.SetMediaItemSelected(item, true) end
+  r.SetEditCurPos(0, false, false)
+  r.Undo_EndBlock("Stigge: lägg in " .. namn, -1)
+  r.UpdateArrange()
+  return item
+end
+
+local function slappta_filer()
+  local filer, i = {}, 0
+  while true do
+    local ok, f = gfx.getdropfile(i)
+    if not ok or not f or f == "" then break end
+    local ext = (f:match("%.([^.]+)$") or ""):lower()
+    if LJUDFIL[ext] then filer[#filer + 1] = f end
+    i = i + 1
+  end
+  if i == 0 then return end
+  gfx.getdropfile(-1) -- töm listan
+  if #filer == 0 then
+    r.ShowMessageBox("Det där var ingen ljudfil. Dra in en WAV, MP3, FLAC eller AIFF.", "Stigge Studio", 0)
+    return
+  end
+
+  if #filer > 1 then
+    -- Flera filer = stems: lägg in hela mappen med Suno-importen
+    r.SetExtState(EXT, "suno_import_fil", filer[1], false)
+    kor_skript("Stigge_Suno-import.lua")
+    return
+  end
+
+  -- Menyn visas i panelens eget fönster (G.meny skulle stänga panelen)
+  gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
+  local val = gfx.showmenu(table.concat({
+    "#Vad är " .. (filer[1]:match("([^/\\]+)$") or "filen") .. "?",
+    "Hela låten – dela upp den i stems med AI (fal)",
+    "En stem från Suno – lägg in alla stems i samma mapp",
+    "Hela låten – bara lägg in den som den är",
+  }, "|"))
+  if val == 2 then
+    if lagg_in_fil(filer[1]) then kor_skript("Stigge_Dela_upp_i_stems.lua") end
+  elseif val == 3 then
+    r.SetExtState(EXT, "suno_import_fil", filer[1], false)
+    kor_skript("Stigge_Suno-import.lua")
+  elseif val == 4 then
+    lagg_in_fil(filer[1])
+  end
+end
+
 local function loop()
   local c = gfx.getchar()
   if c < 0 or c == 27 then
@@ -289,6 +353,7 @@ local function loop()
   if nu - senast > 0.8 then kolla_projekt(); senast = nu end
   if nu - senast_system > 10 then kolla_system(); senast_system = nu end
 
+  slappta_filer()
   mus.x, mus.y = gfx.mouse_x, gfx.mouse_y
   local ner = gfx.mouse_cap & 1 == 1
   mus.klick = ner and not mus.ner
