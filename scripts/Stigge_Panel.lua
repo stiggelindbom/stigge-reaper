@@ -37,9 +37,11 @@ local function kolla_system()
       hjalp = "Vital är en gratis synt. Den används när du gör ett nytt syntspår. Ladda ner på vital.audio, installera VST3, och gör sedan Options → Preferences → Plug-ins → VST → Re-scan i REAPER." },
     { namn = "NeuralNote", ok = vst:find("neuralnote", 1, true) ~= nil,
       hjalp = "NeuralNote är ett gratis tillägg som lyssnar på ett ljudspår (t.ex. basen) och skriver ut noterna som MIDI. Sök på NeuralNote (GitHub), installera VST3 och gör Re-scan i REAPER." },
-    { namn = "fal-nyckel", ok = r.GetExtState("Stigge", "fal_nyckel") ~= "",
-      hjalp = "fal.ai-nyckeln behövs för att dela upp en låt i stems med AI. Den frågas efter första gången du gör det och sparas bara på den här datorn. Nyckeln finns i backoffice → 🔐 Valv. Du behöver också credits på fal.ai (Billing → Add credits)." },
-    { namn = "iPad-koppling", ok = ini:find("csurf_%d+=HTTP") ~= nil and r.file_exists(RES .. "/reaper_www_root/telepromter.html"),
+    { namn = "Claude", ok = r.GetExtState("Stigge", "claude_nyckel") ~= "", skript = "Stigge_Nycklar.lua",
+      hjalp = "Claude-nyckeln gör att Claude kan användas inne i Stigge Studio. Klicka här för att klistra in den: kopiera först nyckeln i backoffice → 🔐 Valv → \"Claude API-nyckel\" → Kopiera. Den kontrolleras och sparas bara på den här datorn." },
+    { namn = "fal", ok = r.GetExtState("Stigge", "fal_nyckel") ~= "", skript = "Stigge_Nycklar.lua",
+      hjalp = "fal.ai-nyckeln behövs för att dela upp en låt i stems och skapa AI-andningar. Klicka här för att klistra in den (kopiera först i backoffice → 🔐 Valv). Du behöver också credits på fal.ai." },
+    { namn = "iPad", skript = "Stigge_Telepromter_3_visa_iPad-adress.lua", ok = ini:find("csurf_%d+=HTTP") ~= nil and r.file_exists(RES .. "/reaper_www_root/telepromter.html"),
       hjalp = "REAPERs webbgränssnitt måste vara påslaget för att iPaden ska kunna visa texten. Det görs en gång: klicka på steget \"Koppla iPaden\" så får du instruktioner." },
   }
 end
@@ -335,7 +337,8 @@ local function rita()
     farg(s.ok and 0x2fbf5a or 0xe0503a); gfx.circle(x + 5, y + 9, 5, 1, 1)
     farg(s.ok and 0xbbbbc5 or 0xffffff); text(s.namn, x + 14, y)
     if inom(x, y - 2, tw + 18, 22) then
-      hjalptext = (s.ok and "✓ Installerat. " or "Saknas. ") .. s.hjalp
+      hjalptext = (s.ok and "✓ Klart. " or "Saknas. ") .. s.hjalp
+      if s.skript and mus.klick then kor_skript(s.skript); kolla_system() end
     end
     x = x + tw + 30
   end

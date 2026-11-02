@@ -52,6 +52,7 @@ for _, n in ipairs({ "vital", "neuralnote", "labs", "mt power", "sitala", "keyzo
   tillagg[#tillagg + 1] = n .. "=" .. (vst:find(n, 1, true) and "ja" or "nej")
 end
 tillagg[#tillagg + 1] = "SWS=" .. (r.CF_GetClipboard and "ja" or "nej")
+tillagg[#tillagg + 1] = "claude-nyckel=" .. (r.GetExtState("Stigge", "claude_nyckel") ~= "" and "sparad" or "saknas")
 tillagg[#tillagg + 1] = "fal-nyckel=" .. (r.GetExtState("Stigge", "fal_nyckel") ~= "" and "sparad" or "saknas")
 local ini = las(r.get_ini_file()) or ""
 tillagg[#tillagg + 1] = "webbgränssnitt=" .. (ini:match("csurf_%d+=(HTTP[^\r\n]*)") or "av")
