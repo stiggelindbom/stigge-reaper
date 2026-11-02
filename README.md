@@ -17,6 +17,9 @@ Egna verktyg för REAPER (Windows) för De Evigt Unga å Vackra / DJ Stigge.
 | **Stigge: Spela in sång** | Nytt sångspår på ingång 1, armat, med inspelningstips första gången. |
 | **Stigge: Exportera färdig låt** | Öppnar exportfönstret med förklaring av WAV/MP3. |
 
+## 💬 Fråga Claude
+Knappen **Fråga Claude** överst i panelen öppnar ett chattfönster. Claude (Opus 5.5) ser projektets spår, tempo, tonart och låttext och hjälper med nya verser i samma rytm, Suno-prompter, mixråd och REAPER-frågor – på svenska. Enter skickar, Shift+Enter ger ny rad, Ctrl+V klistrar in, Ctrl+C kopierar senaste svaret. Chatten sparas tills du trycker *Ny chatt*. Kostnaden visas (oftast några tiotals öre per fråga). Kräver Claude-nyckeln (punkten *Claude* i systemkollen → klistra in).
+
 ## 🎚 SQ5+-bryggan (Allen & Heath SQ5+, fungerar även med äldre SQ-5)
 Knappen **SQ5+** längst ner i panelen (eller åtgärden "Stigge: SQ-bryggan"):
 - **Spela in hela spelningen** – ett armat spår per kanal (USB 1–32), med kanalnamn som sparas till nästa gång. Ingen medhörning i REAPER (SQ:n sköter den).

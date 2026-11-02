@@ -21,7 +21,7 @@ local function slutet(k) return k ~= "" and ("••••" .. k:sub(-4)) or "sa
 -- Kontrollera Claude-nyckeln mot Anthropic (hämtar listan med modeller – kostar ingenting)
 local function testa_claude(k)
   local ut = r.ExecProcess('curl.exe -s -o NUL -w "%{http_code}" --max-time 15 ' ..
-    '-H "x-api-key: ' .. k .. '" -H "anthropic-version: 2023-06-01" https://api.anthropic.com/v1/models', 20000)
+    '-H "x-api-key: ' .. k .. '" -H "anthropic-version: 2026-10-21" https://api.anthropic.com/v1/models', 20000)
   local kod = ut and ut:match("\n(%d%d%d)")
   return kod
 end

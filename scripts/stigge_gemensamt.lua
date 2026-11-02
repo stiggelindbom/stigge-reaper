@@ -72,7 +72,8 @@ function M.skriv(fil, text)
   return true
 end
 
----------------------------------------------------------------- JSON (bara läsning + enkel skrivning)
+---------------------------------------------------------------- JSON (läsning och skrivning)
+M.ARRAY = { __jsontyp = "array" }
 function M.json(s)
   local i = 1
   local function ws() i = s:find("[^ \t\r\n]", i) or #s + 1 end
@@ -120,7 +121,7 @@ function M.json(s)
         if d == "}" then return t end
       end
     elseif c == "[" then
-      local t = {}
+      local t = setmetatable({}, M.ARRAY)
       i = i + 1; ws()
       if s:sub(i, i) == "]" then i = i + 1 return t end
       local n = 0
@@ -301,5 +302,29 @@ function M.logg(text)
   local f = io.open(M.TMP .. "/logg.txt", "ab")
   if f then f:write(os.date("%Y-%m-%d %H:%M:%S ") .. tostring(text):gsub("\n", " | ") .. "\n") f:close() end
 end
+
+-- Gör om Lua-värden till JSON. Tabeller med markeringen M.ARRAY (eller 1..n) blir [ ].
+function M.json_skriv(v)
+  local t = type(v)
+  if t == "string" then return M.json_strang(v)
+  elseif t == "number" then return (v == math.floor(v) and string.format("%d", v)) or string.format("%.14g", v)
+  elseif t == "boolean" then return v and "true" or "false"
+  elseif t == "nil" then return "null"
+  elseif t == "table" then
+    local ar_lista = getmetatable(v) == M.ARRAY or (#v > 0 and next(v, #v) == nil)
+    local delar = {}
+    if ar_lista then
+      for i = 1, #v do delar[i] = M.json_skriv(v[i]) end
+      return "[" .. table.concat(delar, ",") .. "]"
+    end
+    local nycklar = {}
+    for k in pairs(v) do nycklar[#nycklar + 1] = tostring(k) end
+    table.sort(nycklar)
+    for _, k in ipairs(nycklar) do delar[#delar + 1] = M.json_strang(k) .. ":" .. M.json_skriv(v[k]) end
+    return "{" .. table.concat(delar, ",") .. "}"
+  end
+  return "null"
+end
+function M.lista(t) return setmetatable(t or {}, M.ARRAY) end
 
 return M

@@ -275,6 +275,12 @@ local function rita()
     (projekt.tonart and ("   ·   " .. projekt.tonart) or "")
   text(info, 20, 48)
 
+  -- Fråga Claude
+  if knapp("Fråga Claude", W - 340, 14, 130, 30) then kor_skript("Stigge_Fraga_Claude.lua") end
+  if inom(W - 340, 14, 130, 30) then
+    hjalptext = "Fråga Claude: ett chattfönster där du skriver på svenska. Claude ser projektets spår, tempo, tonart och låttext och hjälper med nya verser i samma rytm, Suno-prompter, mixråd och frågor om REAPER. Kräver Claude-nyckeln (punkten Claude i systemkollen). En fråga kostar oftast några tiotals öre."
+  end
+
   -- Uppdatering: gul knapp uppe till höger när en ny version finns
   if uppd.steg == "finns" or uppd.steg == "laddar" then
     local etikett = uppd.steg == "laddar" and "Uppdaterar …" or ("Uppdatera till " .. uppd.version)
