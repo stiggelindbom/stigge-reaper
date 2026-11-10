@@ -21,6 +21,7 @@ Egna verktyg för REAPER (Windows) för De Evigt Unga å Vackra / DJ Stigge.
 Raden **AI-producenten** i panelen öppnar en meny:
 - **Skapa en ny låt** – skriv stil (engelska) och välj text (projektets låttext, urklipp, textfil eller ingen sång). ACE-Step via fal gör 1–3 versioner med olika seed som nya spår (v2+ tystade) i projektmappen `AI-låtar`. Suno-taggar översätts ([Verse 1] → [verse] …), instruktioner i hakparentes flyttas till stilen. Ca 0,38 kr per 3-minutersversion.
 - **Skriv en ny stämma** – bas, trummor, synt, keys eller pad. Claude (Sonnet 5.5, structured outputs) läser tempo, taktart, tonart (gissas från noterna om den saknas) och befintliga MIDI-noter i de markerade takterna och skriver 1–3 varianter som MIDI-spår med rätt ljud. Toner kläms till rimligt omfång, kvantiseras till sextondelar och följer tempokartan.
+- **Rytmgenerator** – trumkomp med euklidiska rytmer (house, disco, schlager, techno, latin, afro, ballad eller egna slag per trumma), mänsklig känsla och swing. Ett MIDI-spår på kanal 10 med MT Power Drum Kit. Gratis, ingen AI.
 - Förläng, Gör om och Lyssna kommer i nästa version.
 
 Alla AI-anrop går via `scripts/stigge_ai.lua` (motorer i `scripts/motor_*.lua`). Kostnaden syns före körning och i den grå kostnadsraden i panelen (hovra = 10 senaste, klicka = skriv in saldo).
