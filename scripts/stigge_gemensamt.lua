@@ -65,6 +65,8 @@ function M.las(fil)
 end
 
 function M.skriv(fil, text)
+  local dir = fil:match("^(.*)[/\\]")
+  if dir then r.RecursiveCreateDirectory(dir, 0) end -- mappen måste finnas innan filen skrivs
   local f = io.open(fil, "wb")
   if not f then return false end
   f:write(text)

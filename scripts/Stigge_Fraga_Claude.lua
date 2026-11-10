@@ -8,6 +8,7 @@ local r = reaper
 local _, sokvag = r.get_action_context()
 local mapp = sokvag:match("^(.*)[/\\]")
 local G = dofile(mapp .. "/stigge_gemensamt.lua")
+local AI = dofile(mapp .. "/stigge_ai.lua")
 local EXT = "Stigge"
 
 local MODELL = "claude-opus-5-5"
@@ -155,7 +156,9 @@ local function ta_emot()
     return fel("Claude svarade med ett fel: " .. txt)
   end
   local u = svar.usage or {}
-  kostnad_usd = kostnad_usd + (tonumber(u.input_tokens) or 0) / 1e6 * PRIS_IN + (tonumber(u.output_tokens) or 0) / 1e6 * PRIS_UT
+  local denna = (tonumber(u.input_tokens) or 0) / 1e6 * PRIS_IN + (tonumber(u.output_tokens) or 0) / 1e6 * PRIS_UT
+  kostnad_usd = kostnad_usd + denna
+  AI.kostnad("claude", denna, "Fråga Claude")
   if svar.stop_reason == "refusal" then
     return fel("Claude kunde inte svara på just det här. Försök formulera frågan på ett annat sätt.")
   end

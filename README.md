@@ -17,6 +17,14 @@ Egna verktyg för REAPER (Windows) för De Evigt Unga å Vackra / DJ Stigge.
 | **Stigge: Spela in sång** | Nytt sångspår på ingång 1, armat, med inspelningstips första gången. |
 | **Stigge: Exportera färdig låt** | Öppnar exportfönstret med förklaring av WAV/MP3. |
 
+## 🤖 AI-producenten
+Raden **AI-producenten** i panelen öppnar en meny:
+- **Skapa en ny låt** – skriv stil (engelska) och välj text (projektets låttext, urklipp, textfil eller ingen sång). ACE-Step via fal gör 1–3 versioner med olika seed som nya spår (v2+ tystade) i projektmappen `AI-låtar`. Suno-taggar översätts ([Verse 1] → [verse] …), instruktioner i hakparentes flyttas till stilen. Ca 0,38 kr per 3-minutersversion.
+- **Skriv en ny stämma** – bas, trummor, synt, keys eller pad. Claude (Sonnet 5.5, structured outputs) läser tempo, taktart, tonart (gissas från noterna om den saknas) och befintliga MIDI-noter i de markerade takterna och skriver 1–3 varianter som MIDI-spår med rätt ljud. Toner kläms till rimligt omfång, kvantiseras till sextondelar och följer tempokartan.
+- Förläng, Gör om och Lyssna kommer i nästa version.
+
+Alla AI-anrop går via `scripts/stigge_ai.lua` (motorer i `scripts/motor_*.lua`). Kostnaden syns före körning och i den grå kostnadsraden i panelen (hovra = 10 senaste, klicka = skriv in saldo).
+
 ## 💬 Fråga Claude
 Knappen **Fråga Claude** överst i panelen öppnar ett chattfönster. Claude (Opus 5.5) ser projektets spår, tempo, tonart och låttext och hjälper med nya verser i samma rytm, Suno-prompter, mixråd och REAPER-frågor – på svenska. Enter skickar, Shift+Enter ger ny rad, Ctrl+V klistrar in, Ctrl+C kopierar senaste svaret. Chatten sparas tills du trycker *Ny chatt*. Kostnaden visas (oftast några tiotals öre per fråga). Kräver Claude-nyckeln (punkten *Claude* i systemkollen → klistra in).
 

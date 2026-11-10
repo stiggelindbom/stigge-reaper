@@ -8,6 +8,7 @@ local r = reaper
 local _, sokvag = r.get_action_context()
 local mapp = sokvag:match("^(.*)[/\\]")
 local G = dofile(mapp .. "/stigge_gemensamt.lua")
+local AI = dofile(mapp .. "/stigge_ai.lua")
 local RES = r.GetResourcePath()
 local EXT = "Stigge"
 
@@ -88,6 +89,11 @@ local STEG = {
     lang = "Har du bara en färdig WAV från Suno? Dra in den på ett spår, markera den och klicka – AI:n på fal.ai delar upp den i sång, trummor, bas, gitarr, piano och övrigt (ca 1,50 kr, 1–3 min). Har du redan stems från Suno? Kör i stället \"Stigge: Suno-import\" i Actions och välj en av stem-filerna.",
     klar = function(p) return p.suno end,
     skript = "Stigge_Dela_upp_i_stems.lua" },
+  { titel = "AI-producenten", valfri = true,
+    kort = "Skapa en låt, eller låt AI:n skriva bas, trummor, synt …",
+    lang = "AI-producenten gör jobbet åt dig – du väljer bara vad. \"Skapa en ny låt\": skriv stil och välj text, så gör AI:n 1–3 versioner med sång (en skiss, kräver fal). \"Skriv en ny stämma\": Claude läser noterna som finns och skriver bas, trummor, synt, keys eller pad i 3 varianter som nya MIDI-spår med rätt ljud. Du ser kostnaden innan, och allt kan ångras med Ctrl+Z.",
+    klar = function() return false end,
+    skript = "Stigge_AI_producent.lua" },
   { titel = "Sampla refrängen från en gammal låt", valfri = true,
     kort = "Gammal refräng + ny musik och nya verser",
     lang = "Dela upp originallåten i stems (steget ovanför) så får du sången för sig. Dra en tidsmarkering över refrängen, klicka på Original-sång och klicka här. Programmet räknar ut originalets tempo från refrängens längd, sträcker den till din låts tempo utan att ändra tonhöjden, byter tonart om du vill och lägger den på jämn takt. Du får också en Suno-mall för nya verser och musik i samma tempo och tonart.",
@@ -334,8 +340,41 @@ local function rita()
     y = y + RH
   end
 
+  -- Kostnadsraden (liten och grå). Hovra = de 10 senaste körningarna. Klicka = skriv in saldo.
+  y = y + 4
+  do
+    local delar = {}
+    for _, t in ipairs({ { "fal", "fal" }, { "claude", "Claude" } }) do
+      local senaste, manad, saldo = AI.kostnadsinfo(t[1])
+      if senaste > 0 or manad > 0 or saldo then
+        delar[#delar + 1] = t[2] .. ": senaste " .. AI.kr(senaste) .. " · månaden " .. AI.kr(manad) ..
+          (saldo and (" · saldo ≈ $" .. string.format("%.2f", saldo)) or "")
+      end
+    end
+    local rad = #delar > 0 and ("Kostnad – " .. table.concat(delar, "   |   ")) or "Kostnad: inga AI-körningar ännu"
+    font(3); farg(0x6a6a78); text(rad, 20, y)
+    if inom(14, y - 2, W - 28, 20) then
+      local l = AI.kostnadslogg()
+      local t = { "De senaste AI-körningarna:" }
+      for _, k in ipairs(l) do t[#t + 1] = (k.d or "") .. "  " .. (k.s or "") .. "  " .. AI.kr(k.kr) end
+      if #l == 0 then t[#t + 1] = "(inga ännu)" end
+      t[#t + 1] = "– Klicka på raden för att skriva in ditt saldo hos fal eller Claude, så räknas det ner."
+      hjalptext = table.concat(t, "   ·   ")
+      if mus.klick then
+        gfx.x, gfx.y = mus.x, mus.y
+        local v = gfx.showmenu("#Skriv in saldo (står under Billing på webbsidan)|fal.ai – saldo i dollar …|Claude – saldo i dollar …")
+        local tj = v == 2 and "fal" or (v == 3 and "claude" or nil)
+        if tj then
+          local ok, svar = r.GetUserInputs("Saldo " .. (tj == "fal" and "fal.ai" or "Claude"), 1, "Saldo i dollar (t.ex. 9.62),extrawidth=60", "")
+          local usd = ok and tonumber((svar:gsub(",", ".")))
+          if usd then AI.satt_saldo(tj, usd) end
+        end
+      end
+    end
+    y = y + 22
+  end
+
   -- Systemkoll
-  y = y + 6
   font(3); farg(0x9a9aa8); text("Systemkoll:", 20, y)
   local x = 105
   for _, s in ipairs(system) do
@@ -399,7 +438,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 640, 900, dock)
+gfx.init("Stigge Studio", 640, 980, dock)
 kolla_system()
 kolla_projekt()
 
