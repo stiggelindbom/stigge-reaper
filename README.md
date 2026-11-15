@@ -26,6 +26,9 @@ Raden **AI-producenten** i panelen öppnar en meny:
 
 Alla AI-anrop går via `scripts/stigge_ai.lua` (motorer i `scripts/motor_*.lua`). Kostnaden syns före körning och i den grå kostnadsraden i panelen (hovra = 10 senaste, klicka = skriv in saldo).
 
+## 🎚 Snabbmix
+Steget **Snabbmix** i panelen (samma tänk som sonible smart:chain, gratis): spåren sorteras i **Fram** (sång, samplad refräng), **Mitten** (bas, trummor, gitarr, piano, synt) och **Bak** (kör, pad, effekter, andningar) och skickas till tre samlingsspår FRAM/MITTEN/BAK. Varje ljudspårs styrka mäts när det spelar (tystnad räknas inte) och volymen sätts mot målnivåer för *sången fram* (pop) eller *kompet fram* (club). MIDI-spår och Andningar behåller sin volym. Finns smart:chain installerat läggs den på varje spår. Kan köras om; Ctrl+Z ångrar.
+
 ## 💬 Fråga Claude
 Knappen **Fråga Claude** överst i panelen öppnar ett chattfönster. Claude (Opus 5.5) ser projektets spår, tempo, tonart och låttext och hjälper med nya verser i samma rytm, Suno-prompter, mixråd och REAPER-frågor – på svenska. Enter skickar, Shift+Enter ger ny rad, Ctrl+V klistrar in, Ctrl+C kopierar senaste svaret. Chatten sparas tills du trycker *Ny chatt*. Kostnaden visas (oftast några tiotals öre per fråga). Kräver Claude-nyckeln (punkten *Claude* i systemkollen → klistra in).
 

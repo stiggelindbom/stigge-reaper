@@ -59,6 +59,7 @@ local function kolla_projekt()
     if namn:match("^Sång") and r.CountTrackMediaItems(spar) > 0 then p.sang = true end
     if namn == "Andningar" and r.CountTrackMediaItems(spar) > 0 then p.andningar = true end
     if namn == "Refräng (sampel)" and r.CountTrackMediaItems(spar) > 0 then p.sampel = true end
+    if namn == "FRAM" or namn == "MITTEN" or namn == "BAK" then p.mixad = true end
     for f = 0, r.TrackFX_GetCount(spar) - 1 do
       local _, fx = r.TrackFX_GetFXName(spar, f, "")
       if fx:match("^%w+i:") and namn:match("^MIDI") then p.vital = true end
@@ -135,6 +136,11 @@ local STEG = {
     lang = "Skapar ett sångspår kopplat till mikrofonen (ingång 1). Tryck sedan Ctrl+R (eller den röda knappen) för att spela in och mellanslag för att stoppa. Varje ny tagning hamnar ovanpå – du väljer bästa senare. Använd hörlurar så att låten inte läcker in i mikrofonen.",
     klar = function(p) return p.sang end,
     skript = "Stigge_Spela_in_sang.lua" },
+  { titel = "Snabbmix", valfri = true,
+    kort = "Fram / Mitten / Bak + automatisk nivåbalans",
+    lang = "Samma tänk som sonible smart:chain, gratis: spåren sorteras i Fram (sång), Mitten (bas, trummor, instrument) och Bak (kör, pad, effekter). Varje grupp får ett eget samlingsspår – tre reglage styr hela ljudbilden. Programmet lyssnar igenom varje spår och ställer volymen så att sången (eller kompet) hörs bäst. Har du smart:chain installerat läggs den på varje spår. Ctrl+Z ångrar.",
+    klar = function(p) return p.mixad end,
+    skript = "Stigge_Snabbmix.lua" },
   { titel = "Exportera färdig låt",
     kort = "Spara som WAV/MP3",
     lang = "Öppnar REAPERs exportfönster med förklaring av vad du ska välja. WAV är bäst för master och Spotify-utgivning, MP3 för att lyssna i bilen eller spela som DJ.",
@@ -438,7 +444,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 640, 980, dock)
+gfx.init("Stigge Studio", 640, 1030, dock)
 kolla_system()
 kolla_projekt()
 
