@@ -27,6 +27,8 @@ AI.MOTORER = {
   transform = "fal_ace_step_a2a",
   listen    = "lokal_analys_claude",
   stamma    = "claude_midi",
+  resing    = "fal_ace_step_a2a",
+  transkribera = "fal_whisper",
 }
 
 AI.LAGEN = {
@@ -35,6 +37,8 @@ AI.LAGEN = {
   transform = "Gör om markerat ljud (\"mörkare\", ny stil …)",
   listen    = "Lyssna och analysera (tempo, tonart, ackord, delar)",
   stamma    = "Ny stämma: bas, trummor, synt, keys …",
+  resing    = "Byt ord i sången (samma melodi och röst)",
+  transkribera = "Lyssna ut orden i sången",
 }
 
 local laddade = {}
@@ -198,6 +202,7 @@ function AI.fal_steg(j)
     local d, f = svar_fran(G.TMP .. "/ai-" .. j.id .. "-svar")
     if type(d) ~= "table" or d.detail then return fel(AI.fel_text("fal", d, f)) end
     j.data = d
+    if j.bara_data then j.tillstand, j.meddelande, j.aktivt = "klar", "Klar", nil return end -- t.ex. taligenkänning: inget att ladda ner
     -- hitta ljudfiler i svaret
     local urls = {}
     local function hitta(o, k)

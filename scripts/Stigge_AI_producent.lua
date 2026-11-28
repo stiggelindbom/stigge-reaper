@@ -11,6 +11,7 @@ local VAL = {
   { lage = "generate", text = "Skapa en ny låt   (du skriver stil och text – AI:n sjunger och spelar)", skript = "Stigge_AI_Skapa_lat.lua" },
   { lage = "stamma", text = "Skriv en ny stämma   (bas, trummor, synt, keys – som följer låten)", skript = "Stigge_AI_Ny_stamma.lua" },
   { lage = "rytm", text = "Rytmgenerator   (trumkomp: house, disco, latin, afro … – gratis)", skript = "Stigge_Rytmgenerator.lua", gratis = true },
+  { lage = "resing", text = "Byt ord i sången   (markera raden – AI:n sjunger den nya texten)", skript = "Stigge_AI_Byt_ord.lua" },
   { lage = "continue", text = "Förläng markerat ljud", skript = nil },
   { lage = "transform", text = "Gör om markerat ljud   (\"gör mörkare\", ny stil …)", skript = nil },
   { lage = "listen", text = "Lyssna och analysera   (tempo, tonart, ackord, delar)", skript = nil },
@@ -34,6 +35,7 @@ if val == #rader then
     "Efter några minuter ligger 1–3 versioner som nya spår. Det blir en skiss, inte Suno-kvalitet. Kräver fal-nyckeln.\n\n" ..
     "• Skriv en ny stämma: välj bas, trummor, synt, keys eller pad. Claude läser noterna som redan finns och skriver 3 varianter " ..
     "som MIDI-spår med rätt ljud. Markera först gärna de takter det gäller (dra i tidslinjen) – annars blir det 8 takter från markören. Kräver Claude-nyckeln.\n\n" ..
+    "• Byt ord i sången: markera sångklippet och dra en tidsmarkering över raden. Programmet lyssnar ut orden, du ändrar dem, och AI:n sjunger om raden med samma melodi (2 versioner). Kräver fal-nyckeln.\n\n" ..
     "• Rytmgeneratorn: välj en stil (house, disco, latin, afro …) så skrivs ett trumkomp med mänsklig känsla. Gratis, ingen AI behövs.\n\n" ..
     "Före varje körning ser du ungefär vad det kostar. Kostnaden för det du gjort syns längst ner i panelen.\n\n" ..
     "Allt kan ångras med Ctrl+Z.", "AI-producenten", 0)

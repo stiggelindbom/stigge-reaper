@@ -329,4 +329,34 @@ function M.json_skriv(v)
 end
 function M.lista(t) return setmetatable(t or {}, M.ARRAY) end
 
+-- Skriver en bit av ett ljudklipp till en egen WAV-fil (16 bit, 44,1 kHz, stereo).
+-- start_s och langd_s räknas från klippets början. Används när AI:n ska få just en del av ett spår.
+function M.skriv_wav(fil, take, start_s, langd_s)
+  local SR, KAN = 44100, 2
+  local acc = r.CreateTakeAudioAccessor(take)
+  local totalt = math.floor(langd_s * SR)
+  local bitar = {}
+  local BLOCK = 4096
+  local buf = r.new_array(BLOCK * KAN)
+  local klart = 0
+  while klart < totalt do
+    local n = math.min(BLOCK, totalt - klart)
+    buf.clear()
+    r.GetAudioAccessorSamples(acc, SR, KAN, start_s + klart / SR, n, buf)
+    local t = buf.table(1, n * KAN)
+    for i = 1, n * KAN do
+      local v = math.floor((t[i] or 0) * 32767 + 0.5)
+      t[i] = v > 32767 and 32767 or (v < -32768 and -32768 or v)
+    end
+    bitar[#bitar + 1] = string.pack("<" .. string.rep("i2", n * KAN), table.unpack(t, 1, n * KAN))
+    klart = klart + n
+  end
+  r.DestroyAudioAccessor(acc)
+  local data = table.concat(bitar)
+  local huvud = "RIFF" .. string.pack("<I4", 36 + #data) .. "WAVE" ..
+    "fmt " .. string.pack("<I4I2I2I4I4I2I2", 16, 1, KAN, SR, SR * KAN * 2, KAN * 2, 16) ..
+    "data" .. string.pack("<I4", #data)
+  return M.skriv(fil, huvud .. data)
+end
+
 return M
