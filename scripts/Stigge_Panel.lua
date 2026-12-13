@@ -58,6 +58,7 @@ local function kolla_projekt()
     if lat then p.suno = true; p.latnamn = p.latnamn or lat end
     if namn:match("^Sång") and r.CountTrackMediaItems(spar) > 0 then p.sang = true end
     if namn == "Andningar" and r.CountTrackMediaItems(spar) > 0 then p.andningar = true end
+    if namn:match("^Allt utom ") then p.plockat = true end
     if namn == "Refräng (sampel)" and r.CountTrackMediaItems(spar) > 0 then p.sampel = true end
     if namn == "FRAM" or namn == "MITTEN" or namn == "BAK" then p.mixad = true end
     for f = 0, r.TrackFX_GetCount(spar) - 1 do
@@ -87,9 +88,14 @@ end
 local STEG = {
   { titel = "Lägg in låten",
     kort = "En Suno-WAV delas upp med AI – eller stems direkt",
-    lang = "Har du bara en färdig WAV från Suno? Dra in den på ett spår, markera den och klicka – AI:n på fal.ai delar upp den i sång, trummor, bas, gitarr, piano och övrigt (ca 1,50 kr, 1–3 min). Har du redan stems från Suno? Kör i stället \"Stigge: Suno-import\" i Actions och välj en av stem-filerna.",
+    lang = "Har du bara en färdig WAV från Suno? Dra in den på ett spår, markera den och klicka – AI:n på fal.ai delar upp den – välj 4 delar (bäst kvalitet) eller 6 delar (även gitarr och piano). Ca 2–4 kr, 2–6 min. Har du redan stems från Suno? Kör i stället \"Stigge: Suno-import\" i Actions och välj en av stem-filerna.",
     klar = function(p) return p.suno end,
     skript = "Stigge_Dela_upp_i_stems.lua" },
+  { titel = "Plocka ut ett instrument", valfri = true,
+    kort = "Stråkar, synt, kör, blås, orgel … ur låten",
+    lang = "Markera hela låten eller stemmen \"Övrigt\" och klicka. Välj instrument i menyn (eller beskriv ljudet själv) – AI:n lyfter ut just det ljudet till ett eget spår. Du får också \"allt utom\" instrumentet, om du vill ta bort det ur låten. Kostar ca 50 öre per halvminut ljud (en låt på 4 min ≈ 4–5 kr) – du ser priset innan.",
+    klar = function(p) return p.plockat end,
+    skript = "Stigge_Plocka_ut_instrument.lua" },
   { titel = "AI-producenten", valfri = true,
     kort = "Skapa en låt, eller låt AI:n skriva bas, trummor, synt …",
     lang = "AI-producenten gör jobbet åt dig – du väljer bara vad. \"Skapa en ny låt\": skriv stil och välj text, så gör AI:n 1–3 versioner med sång (en skiss, kräver fal). \"Skriv en ny stämma\": Claude läser noterna som finns och skriver bas, trummor, synt, keys eller pad i 3 varianter som nya MIDI-spår med rätt ljud. Du ser kostnaden innan, och allt kan ångras med Ctrl+Z.",
@@ -471,7 +477,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 640, 1030, dock)
+gfx.init("Stigge Studio", 640, 1090, dock)
 kolla_system()
 kolla_projekt()
 

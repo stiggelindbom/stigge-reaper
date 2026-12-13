@@ -29,6 +29,7 @@ AI.MOTORER = {
   stamma    = "claude_midi",
   resing    = "fal_ace_step_a2a",
   transkribera = "fal_whisper",
+  plocka    = "fal_sam_audio",
 }
 
 AI.LAGEN = {
@@ -39,6 +40,7 @@ AI.LAGEN = {
   stamma    = "Ny stämma: bas, trummor, synt, keys …",
   resing    = "Byt ord i sången (samma melodi och röst)",
   transkribera = "Lyssna ut orden i sången",
+  plocka    = "Plocka ut ett instrument (stråkar, synt, kör …)",
 }
 
 local laddade = {}
