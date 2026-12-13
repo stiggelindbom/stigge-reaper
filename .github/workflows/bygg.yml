@@ -45,6 +45,7 @@ jobs:
           Copy-Item scripts\*.lua "$m\scripts\"
           Copy-Item www\telepromter.html "$m\www\"
           Copy-Item INSTALLERA_STIGGE.lua "$m\"
+          Set-Content -Path "$m\VERSION" -Value "${{ steps.v.outputs.version }}" -NoNewline
           Compress-Archive -Path $m -DestinationPath "$m.zip" -Force
 
       - uses: actions/upload-artifact@v4
