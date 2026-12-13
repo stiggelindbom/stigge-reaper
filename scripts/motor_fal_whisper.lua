@@ -5,7 +5,7 @@
 
 local M = {}
 local MODELL = "fal-ai/whisper"
-local USD_PER_SEK = 0.0001 -- grov uppskattning, oftast under ett öre per rad
+local USD_PER_SEK = 0 -- fal anger "$0 per compute second" för fal-ai/whisper (kontrollerat 2026-12-13)
 
 function M.pris(indata) return (tonumber(indata.langd_s) or 30) * USD_PER_SEK end
 

@@ -191,7 +191,8 @@ local function nasta_steg()
   elseif steg == "skicka-jobb" then
     local fel = G.las(bas("put") .. ".fel") or ""
     if fel:match("%S") then return avbryt("Uppladdningen misslyckades:\n\n" .. fel:sub(1, 400)) end
-    G.skriv(bas("jobb-body") .. ".json", '{"audio_url":' .. G.json_strang(fil_url) .. '}')
+    -- WAV ger bättre kvalitet än standardvalet MP3 (fal-ai/demucs: output_format "wav" | "mp3")
+    G.skriv(bas("jobb-body") .. ".json", '{"audio_url":' .. G.json_strang(fil_url) .. ',"output_format":"wav"}')
     aktivt = G.starta("jobb", { curl('-X POST ' .. AUTH .. ' ' .. JSON .. ' --data-binary "@' ..
       G.win(bas("jobb-body")) .. '.json" "https://queue.fal.run/' .. MODELL .. '"', bas("jobb")) })
     steg = "vanta-jobb"

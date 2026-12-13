@@ -3,7 +3,7 @@
 --   transform → edit_mode "remix":  gör om ljudet i en ny stil (kommer som eget steg)
 -- POST https://queue.fal.run/fal-ai/ace-step/audio-to-audio
 --   audio_url, edit_mode ("lyrics"|"remix"), original_tags, original_lyrics, tags, lyrics, seed
--- Pris: antas som ACE-Step, 0,0002 USD per sekund ljud (kontrolleras vid första riktiga körningen).
+-- Pris: 0,0002 USD per sekund ljud (enligt fal, kontrollerat 2026-12-13).
 
 local M = {}
 local MODELL = "fal-ai/ace-step/audio-to-audio"
