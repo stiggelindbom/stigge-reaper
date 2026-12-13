@@ -62,13 +62,24 @@ if not langd then
   if src then langd = r.GetMediaSourceLength(src); r.PCM_Source_Destroy(src) end
 end
 langd = langd or 240
-local kr = langd * PRIS_PER_SEK * KR_PER_USD
+local kr = langd * PRIS_PER_SEK * KR_PER_USD -- grundpris; justeras efter vald kvalitet
+-- Kvalitet: den finjusterade modellen ger renare sång/trummor/bas; 6-delarsmodellen ger även gitarr och piano men läcker mer
+local kval = G.meny({
+  "#Hur ska låten delas upp?",
+  "!Bästa kvalitet – 4 delar: sång, trummor, bas, övrigt   (rekommenderas)",
+  "Fler delar – 6: sång, trummor, bas, gitarr, piano, övrigt   (mer läckage mellan delarna)",
+})
+if kval < 2 then return end
+local DEMUCS = kval == 2 and { model = "htdemucs_ft", shifts = 4, overlap = 0.5, delar = "sång · trummor · bas · övrigt" }
+                          or { model = "htdemucs_6s", shifts = 2, overlap = 0.25, delar = "sång · trummor · bas · gitarr · piano · övrigt" }
+kr = kr * (kval == 2 and 2 or 1.5) -- fler genomräkningar tar längre tid; uppskattning
+
 local svar = r.ShowMessageBox(string.format(
   "Låt: %s (%d:%02d)\n\n" ..
   "Den skickas till fal.ai, där AI:n (Demucs) delar upp den i:\n" ..
-  "sång · trummor · bas · gitarr · piano · övrigt\n\n" ..
+  DEMUCS.delar .. "\n\n" ..
   "Kostnad: ca %.2f kr (dras från dina fal-credits)\n" ..
-  "Tid: ca 1–3 minuter. Du kan jobba vidare i REAPER under tiden.\n\n" ..
+  "Tid: ca 2–6 minuter. Du kan jobba vidare i REAPER under tiden.\n\n" ..
   "Obs: filen ligger kvar på fal.ai:s server i ca 7 dagar.\n\nStarta?",
   filnamn, math.floor(langd / 60), math.floor(langd % 60), kr), "Dela upp i stems", 1)
 if svar ~= 1 then return end
@@ -192,7 +203,8 @@ local function nasta_steg()
     local fel = G.las(bas("put") .. ".fel") or ""
     if fel:match("%S") then return avbryt("Uppladdningen misslyckades:\n\n" .. fel:sub(1, 400)) end
     -- WAV ger bättre kvalitet än standardvalet MP3 (fal-ai/demucs: output_format "wav" | "mp3")
-    G.skriv(bas("jobb-body") .. ".json", '{"audio_url":' .. G.json_strang(fil_url) .. ',"output_format":"wav"}')
+    G.skriv(bas("jobb-body") .. ".json", '{"audio_url":' .. G.json_strang(fil_url) ..
+      ',"output_format":"wav","model":"' .. DEMUCS.model .. '","shifts":' .. DEMUCS.shifts .. ',"overlap":' .. DEMUCS.overlap .. '}')
     aktivt = G.starta("jobb", { curl('-X POST ' .. AUTH .. ' ' .. JSON .. ' --data-binary "@' ..
       G.win(bas("jobb-body")) .. '.json" "https://queue.fal.run/' .. MODELL .. '"', bas("jobb")) })
     steg = "vanta-jobb"
