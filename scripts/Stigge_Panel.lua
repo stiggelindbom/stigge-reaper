@@ -172,10 +172,16 @@ local function nyare(a, b) -- är a nyare än b? ("0.1.10" > "0.1.9")
 end
 
 local uppd = { steg = "kollar", jobb = nil, version = nil, zip = nil, text = nil }
-uppd.jobb = G.starta("uppdatering-koll", {
-  'curl.exe -sS -L --max-time 20 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/' .. REPO ..
-  '/releases/latest" -o "' .. G.win(G.TMP .. "/uppdatering-koll.ut") .. '"' })
+local function sok_uppdatering()
+  os.remove(G.TMP .. "/uppdatering-koll.ut")
+  uppd.steg = "kollar"
+  uppd.jobb = G.starta("uppdatering-koll", {
+    'curl.exe -sS -L --max-time 20 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/' .. REPO ..
+    '/releases/latest" -o "' .. G.win(G.TMP .. "/uppdatering-koll.ut") .. '"' })
+end
+sok_uppdatering()
 
+local starta_uppdatering
 local function uppdatering_tick()
   if uppd.jobb and not G.klart(uppd.jobb) then return end
   if uppd.steg == "kollar" then
@@ -183,6 +189,13 @@ local function uppdatering_tick()
     local data = G.json(G.las(G.TMP .. "/uppdatering-koll.ut") or "")
     if type(data) ~= "table" or not data.tag_name then
       uppd.steg = "privat" -- inget svar (t.ex. privat projekt eller inget nät)
+      if uppd.manuell then
+        uppd.manuell = false
+        r.ShowMessageBox("Kunde inte nå GitHub för att söka nya versioner.\n\n" ..
+          "Antingen saknas internet, eller så är projektet stigge-reaper på GitHub privat – då kan REAPER inte se versionerna.\n\n" ..
+          "Tills vidare: ladda ner senaste zip-filen från github.com/stiggelindbom/stigge-reaper/releases och kör INSTALLERA_STIGGE.lua.",
+          "Sök uppdatering", 0)
+      end
       return
     end
     local v = data.tag_name:gsub("^v", "")
@@ -190,6 +203,15 @@ local function uppdatering_tick()
       if type(a.name) == "string" and a.name:match("%.zip$") then uppd.zip = a.browser_download_url end
     end
     if uppd.zip and nyare(v, min_version) then uppd.version, uppd.steg = v, "finns" else uppd.steg = "senaste" end
+    if uppd.manuell and uppd.steg == "senaste" then
+      uppd.manuell = false
+      r.ShowMessageBox("Du har redan den senaste versionen (" .. min_version .. ").", "Stigge Studio", 0)
+    elseif uppd.manuell and uppd.steg == "finns" then
+      uppd.manuell = false
+      if r.ShowMessageBox("Version " .. uppd.version .. " finns (du har " .. min_version .. ").\n\nUppdatera nu? Panelen startar om av sig själv.", "Stigge Studio", 1) == 1 then
+        starta_uppdatering()
+      end
+    end
   elseif uppd.steg == "laddar" then
     uppd.jobb = nil
     local inst = G.TMP .. "/uppdatering/Stigge-verktyg-for-REAPER-" .. uppd.version .. "/INSTALLERA_STIGGE.lua"
@@ -206,7 +228,7 @@ local function uppdatering_tick()
   end
 end
 
-local function starta_uppdatering()
+starta_uppdatering = function()
   local zip = G.TMP .. "/uppdatering.zip"
   local ut = G.TMP .. "/uppdatering"
   uppd.steg = "laddar"
@@ -301,13 +323,18 @@ local function rita()
       hjalptext = "En ny version av Stigge-verktygen finns (" .. uppd.version .. ", du har " .. min_version .. "). Klicka så laddas den ner och installeras – panelen startar om av sig själv."
     end
   else
+    local etikett = uppd.steg == "kollar" and "Söker …" or "Sök uppdatering"
+    if knapp(etikett, W - 196, 14, 176, 30) and uppd.steg ~= "kollar" then
+      uppd.manuell = true
+      sok_uppdatering()
+    end
+    if inom(W - 196, 14, 176, 30) then
+      hjalptext = "Sök uppdatering: kollar om det finns en nyare version av Stigge-verktygen. Finns det, laddas den ner och installeras med ett klick – panelen startar om av sig själv. Du har version " .. min_version .. "."
+    end
     font(3); farg(0x6a6a78)
     local vt = "v" .. min_version .. (uppd.steg == "senaste" and "  ✓ senaste" or "")
     local tw = gfx.measurestr(vt)
-    text(vt, W - tw - 20, 22)
-    if uppd.steg == "privat" and inom(W - tw - 20, 18, tw, 20) then
-      hjalptext = "Kunde inte söka efter nya versioner. Antingen finns inget internet, eller så är GitHub-projektet stigge-reaper privat (då kan REAPER inte se versionerna). Gör projektet publikt så fungerar uppdateringsknappen."
-    end
+    text(vt, W - tw - 20, 50)
   end
 
   -- Hitta nästa steg (första ej klara som inte är valfritt)
