@@ -70,8 +70,11 @@ local kval = G.meny({
   "Fler delar – 6: sång, trummor, bas, gitarr, piano, övrigt   (mer läckage mellan delarna)",
 })
 if kval < 2 then return end
-local DEMUCS = kval == 2 and { model = "htdemucs_ft", shifts = 4, overlap = 0.5, delar = "sång · trummor · bas · övrigt" }
-                          or { model = "htdemucs_6s", shifts = 2, overlap = 0.25, delar = "sång · trummor · bas · gitarr · piano · övrigt" }
+-- OBS: htdemucs_ft har bara 4 delar – utan "stems" ber fal om gitarr/piano och svarar med fel (upptäckt 14 dec)
+local DEMUCS = kval == 2 and { model = "htdemucs_ft", shifts = 4, overlap = 0.5, delar = "sång · trummor · bas · övrigt",
+                               stems = '["vocals","drums","bass","other"]' }
+                          or { model = "htdemucs_6s", shifts = 2, overlap = 0.25, delar = "sång · trummor · bas · gitarr · piano · övrigt",
+                               stems = '["vocals","drums","bass","guitar","piano","other"]' }
 kr = kr * (kval == 2 and 2 or 1.5) -- fler genomräkningar tar längre tid; uppskattning
 
 local svar = r.ShowMessageBox(string.format(
@@ -204,7 +207,7 @@ local function nasta_steg()
     if fel:match("%S") then return avbryt("Uppladdningen misslyckades:\n\n" .. fel:sub(1, 400)) end
     -- WAV ger bättre kvalitet än standardvalet MP3 (fal-ai/demucs: output_format "wav" | "mp3")
     G.skriv(bas("jobb-body") .. ".json", '{"audio_url":' .. G.json_strang(fil_url) ..
-      ',"output_format":"wav","model":"' .. DEMUCS.model .. '","shifts":' .. DEMUCS.shifts .. ',"overlap":' .. DEMUCS.overlap .. '}')
+      ',"output_format":"wav","model":"' .. DEMUCS.model .. '","shifts":' .. DEMUCS.shifts .. ',"overlap":' .. DEMUCS.overlap .. ',"stems":' .. DEMUCS.stems .. '}')
     aktivt = G.starta("jobb", { curl('-X POST ' .. AUTH .. ' ' .. JSON .. ' --data-binary "@' ..
       G.win(bas("jobb-body")) .. '.json" "https://queue.fal.run/' .. MODELL .. '"', bas("jobb")) })
     steg = "vanta-jobb"

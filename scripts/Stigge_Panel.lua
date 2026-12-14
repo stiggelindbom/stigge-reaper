@@ -59,6 +59,7 @@ local function kolla_projekt()
     if namn:match("^Sång") and r.CountTrackMediaItems(spar) > 0 then p.sang = true end
     if namn == "Andningar" and r.CountTrackMediaItems(spar) > 0 then p.andningar = true end
     if namn:match("^Allt utom ") then p.plockat = true end
+    if namn == "MIDI – Sångmelodi (guide)" then p.ombyggd = true end
     if namn == "Refräng (sampel)" and r.CountTrackMediaItems(spar) > 0 then p.sampel = true end
     if namn == "FRAM" or namn == "MITTEN" or namn == "BAK" then p.mixad = true end
     for f = 0, r.TrackFX_GetCount(spar) - 1 do
@@ -96,6 +97,11 @@ local STEG = {
     lang = "Markera hela låten eller stemmen \"Övrigt\" och klicka. Välj instrument i menyn (eller beskriv ljudet själv) – AI:n lyfter ut just det ljudet till ett eget spår. Du får också \"allt utom\" instrumentet, om du vill ta bort det ur låten. Kostar ca 50 öre per halvminut ljud (en låt på 4 min ≈ 4–5 kr) – du ser priset innan.",
     klar = function(p) return p.plockat end,
     skript = "Stigge_Plocka_ut_instrument.lua" },
+  { titel = "Bygg om hela låten till MIDI", valfri = true,
+    kort = "Egna ljud på varje stem – originalet som mall",
+    lang = "Efter \"Lägg in låten\": NeuralNote läggs på varje stem och ett MIDI-spår med rätt instrument skapas under (Vital, LABS …). Sången får ett pianospår som melodiguide för den som ska sjunga. Trummorna behåller stemmen. Spela låten en gång så skriver alla NeuralNote ut noterna samtidigt – dra sedan in dem på MIDI-spåren. Då kan du byta ljud, tempo och tonart och lägga andningar fritt.",
+    klar = function(p) return p.ombyggd end,
+    skript = "Stigge_Bygg_om_latten.lua" },
   { titel = "AI-producenten", valfri = true,
     kort = "Skapa en låt, eller låt AI:n skriva bas, trummor, synt …",
     lang = "AI-producenten gör jobbet åt dig – du väljer bara vad. \"Skapa en ny låt\": skriv stil och välj text, så gör AI:n 1–3 versioner med sång (en skiss, kräver fal). \"Skriv en ny stämma\": Claude läser noterna som finns och skriver bas, trummor, synt, keys eller pad i 3 varianter som nya MIDI-spår med rätt ljud. Du ser kostnaden innan, och allt kan ångras med Ctrl+Z.",
@@ -477,7 +483,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 640, 1090, dock)
+gfx.init("Stigge Studio", 640, 1150, dock)
 kolla_system()
 kolla_projekt()
 
