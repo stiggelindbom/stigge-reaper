@@ -60,6 +60,7 @@ local function kolla_projekt()
     if namn == "Andningar" and r.CountTrackMediaItems(spar) > 0 then p.andningar = true end
     if namn:match("^Allt utom ") then p.plockat = true end
     if namn == "MIDI – Sångmelodi (guide)" then p.ombyggd = true end
+    if namn:match("%(remix [%d%.]+ BPM%)$") then p.remix = true end
     if namn == "Refräng (sampel)" and r.CountTrackMediaItems(spar) > 0 then p.sampel = true end
     if namn == "FRAM" or namn == "MITTEN" or namn == "BAK" then p.mixad = true end
     for f = 0, r.TrackFX_GetCount(spar) - 1 do
@@ -102,6 +103,11 @@ local STEG = {
     lang = "Efter \"Lägg in låten\": NeuralNote läggs på varje stem och ett MIDI-spår med rätt instrument skapas under (Vital, LABS …). Sången får ett pianospår som melodiguide för den som ska sjunga. Trummorna behåller stemmen. Spela låten en gång så skriver alla NeuralNote ut noterna samtidigt – dra sedan in dem på MIDI-spåren. Då kan du byta ljud, tempo och tonart och lägga andningar fritt.",
     klar = function(p) return p.ombyggd end,
     skript = "Stigge_Bygg_om_latten.lua" },
+  { titel = "Remix: lägg sången i takt", valfri = true,
+    kort = "Originalsången på en ny instrumental – rätt tempo",
+    lang = "Lägg in remixens instrumental (t.ex. en instrumental Suno-remix) och originalets sång (ur \"Lägg in låten\"). Klicka på sången, ställ markören på ett ETT i sången och klicka här. Hela sången får remixens tempo utan att tonhöjden ändras, kan byta tonart, hamnar på takt och delas upp i fraser vid pauserna – så att du kan flytta, kopiera och loopa. Vet du inte originalets tempo: dra en tidsmarkering över 8 takter först.",
+    klar = function(p) return p.remix end,
+    skript = "Stigge_Remix_lagg_sangen.lua" },
   { titel = "AI-producenten", valfri = true,
     kort = "Skapa en låt, eller låt AI:n skriva bas, trummor, synt …",
     lang = "AI-producenten gör jobbet åt dig – du väljer bara vad. \"Skapa en ny låt\": skriv stil och välj text, så gör AI:n 1–3 versioner med sång (en skiss, kräver fal). \"Skriv en ny stämma\": Claude läser noterna som finns och skriver bas, trummor, synt, keys eller pad i 3 varianter som nya MIDI-spår med rätt ljud. Du ser kostnaden innan, och allt kan ångras med Ctrl+Z.",
@@ -356,7 +362,7 @@ local function rita()
   end
 
   local y = 80
-  local RH = 58
+  local RH = 50
   for i, s in ipairs(STEG) do
     local klar = s.klar(projekt)
     local ar_nasta = i == nasta
@@ -374,12 +380,12 @@ local function rita()
     end
 
     font(2); farg(klar and 0x9a9aa8 or 0xffffff)
-    text(s.titel .. (s.valfri and "  (valfritt)" or ""), 58, y + 6)
+    text(s.titel .. (s.valfri and "  (valfritt)" or ""), 58, y + 4)
     font(3); farg(ar_nasta and 0xf5d36a or 0x8a8a98)
     local under = (s.status and s.status(projekt)) or (ar_nasta and ("Nästa steg: " .. s.kort)) or s.kort
-    text(under, 58, y + 30)
+    text(under, 58, y + 25)
 
-    if knapp(klar and "Igen" or "Kör", W - 96, y + 10, 76, RH - 26, ar_nasta) then
+    if knapp(klar and "Igen" or "Kör", W - 96, y + 8, 76, RH - 22, ar_nasta) then
       kor_skript(s.skript)
     end
     y = y + RH
@@ -483,7 +489,7 @@ end
 
 ---------------------------------------------------------------- start
 local dock = tonumber(r.GetExtState(EXT, "panel_dock")) or 0
-gfx.init("Stigge Studio", 640, 1150, dock)
+gfx.init("Stigge Studio", 640, 1080, dock)
 kolla_system()
 kolla_projekt()
 
